@@ -1,61 +1,197 @@
+
+const features = [
+  {
+    title: "Suivez vos revenus",
+    description:
+      "Enregistrez vos entrées d'argent et gardez une vision claire de vos revenus.",
+    icon: "↗",
+  },
+  {
+    title: "Maîtrisez vos dépenses",
+    description:
+      "Notez chaque dépense et comprenez précisément où va votre argent.",
+    icon: "↘",
+  },
+  {
+    title: "Consultez vos rapports",
+    description:
+      "Suivez vos résultats par semaine et par mois, avec des rapports exportables en PDF.",
+    icon: "▤",
+  },
+];
+
+const accountTypes = [
+  {
+    title: "Personnel",
+    description:
+      "Pour gérer uniquement votre argent personnel, vos revenus, vos dépenses et votre épargne.",
+  },
+  {
+    title: "Entreprise",
+    description:
+      "Pour suivre les finances de votre entreprise, ses recettes, ses dépenses et ses résultats.",
+  },
+  {
+    title: "Personnel / Entreprise",
+    description:
+      "Pour gérer vos finances personnelles et ajouter vos activités professionnelles dans un même espace.",
+    featured: true,
+  },
+];
+
 export default function Home() {
   return (
-    <main className="min-h-screen bg-[#0A0A0A] text-white font-sans">
-      <nav className="flex justify-between items-center px-6 md:px-12 py-5 max-w-7xl mx-auto">
-        <div className="text-2xl font-black tracking-tight">MONEYA<span className="text-[#D4FF3F]">.</span></div>
-        <div className="hidden md:flex gap-8 text-sm text-zinc-400">
-          <a href="#services">Services</a>
-          <a href="#tarifs">Tarifs</a>
-          <a href="#avis">Avis</a>
-        </div>
-        <a href="https://wa.me/243000000000" className="bg-[#D4FF3F] text-black px-5 py-2.5 rounded-full font-bold text-sm">WhatsApp</a>
-      </nav>
+    <main className="min-h-screen bg-[#080B09] text-white">
+      <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 md:px-10">
+        <a href="/" className="text-2xl font-bold tracking-tight">
+          MONEYA<span className="text-[#20A477]">.</span>
+        </a>
 
-      <section className="max-w-7xl mx-auto px-6 md:px-12 pt-16 md:pt-24 pb-20 text-center">
-        <div className="inline-block bg-zinc-900 border border-zinc-800 px-4 py-1.5 rounded-full text-xs text-zinc-300 mb-6">● Disponible à Kinshasa • 7j/7</div>
-        <h1 className="text-5xl md:text-7xl font-black leading-[0.95] tracking-tight">
-          Ton argent,<br/> <span className="text-[#D4FF3F]">plus simple.</span><br/> Plus rapide.
-        </h1>
-        <p className="text-zinc-400 text-lg md:text-xl max-w-2xl mx-auto mt-6">
-          MONEYA c&apos;est le transfert, le paiement et la gestion de ton argent en 1 minute, depuis ton téléphone. Sans file, sans stress.
+        <nav className="hidden items-center gap-8 text-sm text-zinc-400 md:flex">
+          <a href="#fonctionnalites" className="hover:text-white">Fonctionnalités</a>
+          <a href="#comptes" className="hover:text-white">Types de comptes</a>
+          <a href="#apropos" className="hover:text-white">À propos</a>
+        </nav>
+
+        <div className="flex items-center gap-3">
+          <a href="/login" className="text-sm text-zinc-300 hover:text-white">
+            Connexion
+          </a>
+          <a
+            href="/register"
+            className="rounded-lg bg-[#16865D] px-4 py-2.5 text-sm font-semibold hover:bg-[#11734F]"
+          >
+            Créer un compte
+          </a>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-7xl px-6 pb-24 pt-20 md:px-10 md:pt-28">
+        <div className="max-w-3xl">
+          <p className="mb-6 text-sm font-medium tracking-wide text-[#45B88B]">
+            UNE GESTION FINANCIÈRE PLUS CLAIRE
+          </p>
+
+          <h1 className="text-5xl font-semibold leading-tight tracking-tight md:text-7xl">
+            Votre argent,
+            <br />
+            votre sécurité.
+          </h1>
+
+          <p className="mt-7 max-w-2xl text-lg leading-8 text-zinc-400">
+            Moneya vous aide à organiser vos revenus, maîtriser vos dépenses
+            et suivre votre situation financière, personnellement ou en entreprise.
+          </p>
+
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <a
+              href="/register"
+              className="rounded-lg bg-[#16865D] px-7 py-3.5 text-center font-semibold hover:bg-[#11734F]"
+            >
+              Commencer avec Moneya
+            </a>
+            <a
+              href="#fonctionnalites"
+              className="rounded-lg border border-zinc-700 px-7 py-3.5 text-center font-medium hover:bg-zinc-900"
+            >
+              Découvrir Moneya
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-20 grid gap-4 border-t border-zinc-800 pt-8 sm:grid-cols-3">
+          <div>
+            <p className="text-sm text-zinc-500">01</p>
+            <p className="mt-2 font-medium">Enregistrer</p>
+            <p className="mt-1 text-sm text-zinc-400">Chaque entrée et sortie d'argent.</p>
+          </div>
+          <div>
+            <p className="text-sm text-zinc-500">02</p>
+            <p className="mt-2 font-medium">Comprendre</p>
+            <p className="mt-1 text-sm text-zinc-400">Votre situation financière.</p>
+          </div>
+          <div>
+            <p className="text-sm text-zinc-500">03</p>
+            <p className="mt-2 font-medium">Progresser</p>
+            <p className="mt-1 text-sm text-zinc-400">Avec des rapports et un meilleur suivi.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="fonctionnalites" className="border-t border-zinc-800 bg-[#0C100E]">
+        <div className="mx-auto max-w-7xl px-6 py-20 md:px-10">
+          <p className="text-sm font-medium text-[#45B88B]">FONCTIONNALITÉS</p>
+          <h2 className="mt-3 text-3xl font-semibold md:text-4xl">
+            Gardez le contrôle de vos finances.
+          </h2>
+
+          <div className="mt-12 grid gap-5 md:grid-cols-3">
+            {features.map((feature) => (
+              <article
+                key={feature.title}
+                className="rounded-xl border border-zinc-800 bg-[#101512] p-7"
+              >
+                <div className="mb-6 text-2xl text-[#45B88B]">{feature.icon}</div>
+                <h3 className="text-xl font-semibold">{feature.title}</h3>
+                <p className="mt-3 text-sm leading-7 text-zinc-400">
+                  {feature.description}
+                </p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="comptes" className="mx-auto max-w-7xl px-6 py-20 md:px-10">
+        <p className="text-sm font-medium text-[#45B88B]">VOTRE ESPACE</p>
+        <h2 className="mt-3 text-3xl font-semibold md:text-4xl">
+          Un compte adapté à votre activité.
+        </h2>
+        <p className="mt-4 max-w-2xl leading-7 text-zinc-400">
+          Choisissez votre type de compte lors de votre inscription.
+          Chaque utilisateur dispose d'un seul compte Moneya.
         </p>
-        <div className="flex flex-col md:flex-row gap-3 justify-center mt-9">
-          <a href="https://wa.me/243000000000" className="bg-[#D4FF3F] text-black px-8 py-4 rounded-full font-bold">Commencer sur WhatsApp →</a>
-          <a href="#tarifs" className="bg-white text-black px-8 py-4 rounded-full font-bold">Voir les tarifs</a>
-        </div>
-        <p className="text-xs text-zinc-500 mt-4">Aucune carte bancaire requise • Mobile Money accepté</p>
-      </section>
 
-      <section id="services" className="max-w-7xl mx-auto px-6 md:px-12 pb-20 grid md:grid-cols-3 gap-4">
-        {[
-          { t: "Transfert Instantané", d: "Envoie à Kinshasa, Lubumbashi, Goma en 30 secondes. Le destinataire reçoit une notification directe." },
-          { t: "Paiement Mobile Money", d: "Paye avec Orange Money, Airtel Money, M-Pesa. Pas besoin de compte bancaire." },
-          { t: "Suivi en temps réel", d: "Tu vois exactement où est ton argent, à chaque étape. Zéro surprise." },
-        ].map((s) => (
-          <div key={s.t} className="bg-zinc-900 border border-zinc-800 p-7 rounded-3xl">
-            <h3 className="font-bold text-xl mb-2">{s.t}</h3>
-            <p className="text-zinc-400 text-sm leading-relaxed">{s.d}</p>
-          </div>
-        ))}
-      </section>
-
-      <section id="tarifs" className="max-w-7xl mx-auto px-6 md:px-12 pb-20">
-        <h2 className="text-3xl md:text-4xl font-black text-center mb-10">Des tarifs clairs. Pas de frais cachés.</h2>
-        <div className="grid md:grid-cols-3 gap-4">
-          <div className="bg-zinc-900 border border-zinc-800 p-7 rounded-3xl">
-            <p className="text-zinc-400 text-sm">START</p><p className="text-3xl font-black my-3">0 CDF</p><p className="text-zinc-400 text-sm">Pour tester • Transfert jusqu&apos;à 50.000 CDF</p>
-          </div>
-          <div className="bg-[#D4FF3F] text-black p-7 rounded-3xl">
-            <p className="text-sm font-bold">POPULAIRE • PRO</p><p className="text-3xl font-black my-3">1.9% / transfert</p><p className="text-sm">Transferts illimités • Priorité WhatsApp • Historique complet</p>
-          </div>
-          <div className="bg-zinc-900 border border-zinc-800 p-7 rounded-3xl">
-            <p className="text-zinc-400 text-sm">BUSINESS</p><p className="text-3xl font-black my-3">Sur devis</p><p className="text-zinc-400 text-sm">Pour boutiques, shops, restaurants • Paiements en masse</p>
-          </div>
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {accountTypes.map((account) => (
+            <article
+              key={account.title}
+              className={`rounded-xl border p-7 ${
+                account.featured
+                  ? "border-[#16865D] bg-[#101B15]"
+                  : "border-zinc-800 bg-[#0C100E]"
+              }`}
+            >
+              <h3 className="text-xl font-semibold">{account.title}</h3>
+              <p className="mt-4 text-sm leading-7 text-zinc-400">
+                {account.description}
+              </p>
+            </article>
+          ))}
         </div>
       </section>
 
-      <footer className="border-t border-zinc-800 py-8 text-center text-zinc-500 text-sm">
-        © 2026 MONEYA • Kinshasa, RDC • Fait avec ❤️ à Kinshasa
+      <section id="apropos" className="border-t border-zinc-800 bg-[#0C100E]">
+        <div className="mx-auto max-w-7xl px-6 py-20 text-center md:px-10">
+          <h2 className="text-3xl font-semibold">
+            Prenez de meilleures décisions financières.
+          </h2>
+          <p className="mx-auto mt-5 max-w-2xl leading-7 text-zinc-400">
+            Moneya est un outil de suivi et d'organisation de vos finances.
+            Votre argent reste sur vos propres comptes et moyens de paiement.
+          </p>
+          <a
+            href="/register"
+            className="mt-8 inline-block rounded-lg bg-[#16865D] px-7 py-3.5 font-semibold hover:bg-[#11734F]"
+          >
+            Créer mon compte
+          </a>
+        </div>
+      </section>
+
+      <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-8 text-sm text-zinc-500 md:flex-row md:justify-between md:px-10">
+        <span>© 2026 MONEYA. Tous droits réservés.</span>
+        <span>Votre argent, votre sécurité.</span>
       </footer>
     </main>
   );
