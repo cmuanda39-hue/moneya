@@ -55,7 +55,6 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#0B3D2E] px-5 py-10">
       <div className="w-full max-w-[440px]">
-
         <header className="mb-8 flex flex-col items-center text-center">
           <Image
             src="/moneya-logo.webp"
@@ -72,7 +71,6 @@ export default function LoginPage() {
         </header>
 
         <section className="rounded-3xl border border-white/40 bg-white p-7 shadow-2xl shadow-black/10 sm:p-10">
-
           <div className="mb-8">
             <div className="mb-3 h-1 w-10 rounded-full bg-[#F5A000]" />
 
@@ -127,7 +125,11 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                  aria-label={
+                    showPassword
+                      ? "Masquer le mot de passe"
+                      : "Afficher le mot de passe"
+                  }
                   className="px-4 text-xs font-medium text-[#64756D] transition hover:text-[#0B3D2E]"
                 >
                   {showPassword ? "Masquer" : "Afficher"}

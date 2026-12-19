@@ -278,7 +278,7 @@ export default function RegisterPage() {
 
           <div className="mt-8 border-t border-gray-100 pt-6 text-center">
             <p className="text-sm text-gray-500">
-              Vous avez déjà un compte ?
+              Vous avez déjà  un compte ?
             </p>
 
             <Link

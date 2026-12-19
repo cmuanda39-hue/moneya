@@ -16,11 +16,11 @@ export default function Home() {
   }, [router]);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-[#0B3D2E] px-6 text-white">
+    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#0B3D2E] px-6 text-white">
       <div className="flex flex-col items-center text-center">
         <Image
           src="/moneya-logo.webp"
-          alt="Logo officiel Moneya"
+          alt="Logo officiel MONEYA"
           width={1536}
           height={1024}
           priority
@@ -35,7 +35,7 @@ export default function Home() {
       <div
         className="absolute bottom-16 flex items-center gap-3"
         role="status"
-        aria-label="Chargement de Moneya"
+        aria-label="Chargement de MONEYA"
       >
         <span className="h-3 w-3 animate-pulse rounded-full bg-[#397260]" />
         <span className="h-3 w-3 animate-pulse rounded-full bg-[#F69E0A] [animation-delay:200ms]" />

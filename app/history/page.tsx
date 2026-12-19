@@ -1,8 +1,8 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import MoneyaLayout from "../../components/MoneyaLayout";
 import { supabase } from "../../lib/supabase/client";
 
 type Transaction = {
@@ -134,62 +134,77 @@ export default function HistoryPage() {
     .reduce((sum, t) => sum + Number(t.amount), 0);
 
   return (
-    <main className="min-h-screen bg-[#F5F7F5] p-4 text-[#173D30] sm:p-8">
+    <MoneyaLayout
+      title="Historique"
+      subtitle="Toutes vos opérations financières."
+      active="history"
+    >
       <div className="mx-auto max-w-5xl">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-gray-500">MONEYA</p>
-            <h1 className="mt-2 text-3xl font-bold">Historique</h1>
-            <p className="mt-2 text-sm text-gray-500">Toutes vos opérations financières.</p>
-          </div>
-          <Link href="/dashboard" className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold hover:bg-gray-50">
-            ← Tableau de bord
-          </Link>
-        </header>
-
         {workspaces.length > 1 && (
-          <section className="mb-5 rounded-2xl bg-white p-5 shadow-sm">
+          <section className="mb-5 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
             <label className="mb-2 block text-sm font-semibold">Espace financier</label>
-            <select value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} className="w-full rounded-xl border border-gray-200 p-3">
-              {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+            <select
+              value={workspaceId}
+              onChange={(e) => setWorkspaceId(e.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-white p-3 text-sm outline-none focus:border-[#0B3D2E]"
+            >
+              {workspaces.map((w) => (
+                <option key={w.id} value={w.id}>{w.name}</option>
+              ))}
             </select>
           </section>
         )}
 
-        {error && <p className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+        {error && (
+          <p className="mb-5 rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
+            {error}
+          </p>
+        )}
 
         <section className="mb-5 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
             <p className="text-sm text-gray-500">Total des entrées filtrées</p>
-            <p className="mt-2 text-2xl font-bold text-[#16835B]">{totalIncome.toLocaleString("fr-FR")}</p>
+            <p className="mt-2 text-2xl font-bold text-[#16835B]">
+              {totalIncome.toLocaleString("fr-FR")}
+            </p>
           </div>
-          <div className="rounded-2xl bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
             <p className="text-sm text-gray-500">Total des dépenses filtrées</p>
-            <p className="mt-2 text-2xl font-bold text-[#C45B50]">{totalExpense.toLocaleString("fr-FR")}</p>
+            <p className="mt-2 text-2xl font-bold text-[#C45B50]">
+              {totalExpense.toLocaleString("fr-FR")}
+            </p>
           </div>
         </section>
 
-        <section className="rounded-2xl bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
           <div className="grid gap-3 md:grid-cols-3">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Rechercher une opération..."
-              className="rounded-xl border border-gray-200 p-3 text-sm"
+              className="rounded-xl border border-gray-200 bg-white p-3 text-sm outline-none focus:border-[#0B3D2E]"
             />
-            <select value={type} onChange={(e) => setType(e.target.value)} className="rounded-xl border border-gray-200 p-3 text-sm">
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className="rounded-xl border border-gray-200 bg-white p-3 text-sm outline-none focus:border-[#0B3D2E]"
+            >
               <option value="all">Toutes les opérations</option>
               <option value="income">Entrées</option>
               <option value="expense">Dépenses</option>
             </select>
-            <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="rounded-xl border border-gray-200 p-3 text-sm">
+            <select
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              className="rounded-xl border border-gray-200 bg-white p-3 text-sm outline-none focus:border-[#0B3D2E]"
+            >
               <option value="all">Toutes les devises</option>
               <option value="USD">USD</option>
               <option value="CDF">CDF</option>
             </select>
           </div>
 
-          <div className="mt-6 flex items-center justify-between">
+          <div className="mt-6 flex items-center justify-between gap-3">
             <h2 className="font-semibold">Opérations enregistrées</h2>
             <span className="text-xs text-gray-500">{visible.length} résultat(s)</span>
           </div>
@@ -205,9 +220,14 @@ export default function HistoryPage() {
                 const income = item.transaction_type === "income";
 
                 return (
-                  <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                  <article
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-4"
+                  >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{item.description || item.category || (income ? "Entrée" : "Dépense")}</p>
+                      <p className="truncate text-sm font-semibold">
+                        {item.description || item.category || (income ? "Entrée" : "Dépense")}
+                      </p>
                       <p className="mt-1 text-xs text-gray-500">
                         {new Date(item.transaction_date).toLocaleDateString("fr-FR")}
                         {" · "}{item.category || "Sans catégorie"}
@@ -225,8 +245,10 @@ export default function HistoryPage() {
           )}
         </section>
 
-        <p className="mt-8 text-center text-xs text-gray-400">MONEYA vous aide à suivre votre argent. MONEYA n'est pas une banque.</p>
+        <p className="mt-8 text-center text-xs text-gray-400">
+          MONEYA vous aide à suivre votre argent. MONEYA n'est pas une banque.
+        </p>
       </div>
-    </main>
+    </MoneyaLayout>
   );
 }

@@ -1,10 +1,9 @@
-﻿"use client";
+"use client";
 
-import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase/client";
+import MoneyaLayout from "../../components/MoneyaLayout";
 
 type Workspace = {
   id: string;
@@ -353,63 +352,12 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F5F7F5] text-[#24372F]">
-      <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 flex-col bg-[#0B3D2E] px-6 py-7 text-white md:flex">
-          <Image
-            src="/moneya-logo.webp"
-            alt="MONEYA"
-            width={1536}
-            height={1024}
-            className="mb-10 h-auto w-36 mix-blend-screen"
-            priority
-          />
-
-          <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-white/50">
-            Menu principal
-          </p>
-
-          <nav className="space-y-2">
-            <div className="rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold">
-              <span className="mr-3">▦</span> Tableau de bord
-            </div>
-            <Link href="/history" className="block rounded-xl px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white"><span className="mr-3">◷</span> Historique</Link>
-            <Link href="/savings" className="block rounded-xl px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white"><span className="mr-3">◇</span> Épargne</Link>
-            <Link href="/settings" className="block rounded-xl px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white"><span className="mr-3">⚙</span> Paramètres</Link>
-          </nav>
-
-          <div className="mt-auto border-t border-white/15 pt-5">
-            <p className="text-xs text-white/55">Connecté en tant que</p>
-            <p className="mt-1 truncate text-sm font-medium">{name}</p>
-            <button
-              onClick={logout}
-              className="mt-4 text-sm text-[#F5A000] hover:underline"
-            >
-              Se déconnecter
-            </button>
-          </div>
-        </aside>
-
-        <section className="min-w-0 flex-1">
-          <header className="flex items-center justify-between border-b border-gray-200 bg-white px-5 py-4 sm:px-8">
-            <div>
-              <p className="text-xs text-gray-500">Votre espace financier</p>
-              <h1 className="mt-1 text-lg font-semibold text-[#173D30]">
-                Tableau de bord
-              </h1>
-            </div>
-            <button
-              onClick={logout}
-              className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-600 md:hidden"
-            >
-              Déconnexion
-            </button>
-            <div className="hidden h-10 w-10 items-center justify-center rounded-full bg-[#0B3D2E] text-sm font-semibold text-white md:flex">
-              {name.charAt(0).toUpperCase()}
-            </div>
-          </header>
-
-          <div className="mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-9">
+    <MoneyaLayout
+      title="Tableau de bord"
+      subtitle="Votre espace financier."
+      active="dashboard"
+    >
+      <div className="mx-auto max-w-7xl">
             <div className="mb-7">
               <p className="text-sm text-gray-500">Bonjour,</p>
               <h2 className="mt-1 text-2xl font-semibold text-[#173D30]">
@@ -418,6 +366,13 @@ export default function DashboardPage() {
               <p className="mt-2 text-sm text-gray-500">
                 Voici un aperçu de votre situation financière.
               </p>
+              <button
+                type="button"
+                onClick={logout}
+                className="mt-4 rounded-lg border border-gray-200 px-4 py-2 text-xs font-medium text-gray-600 transition hover:border-[#0B3D2E] hover:text-[#0B3D2E]"
+              >
+                Se déconnecter
+              </button>
             </div>
 
             {workspaces.length > 1 && (
@@ -686,11 +641,7 @@ export default function DashboardPage() {
             <p className="mt-8 text-center text-xs text-gray-400">
               MONEYA vous aide à suivre votre argent. MONEYA n'est pas une banque.
             </p>
-          </div>
-        </section>
       </div>
-    </main>
+    </MoneyaLayout>
   );
 }
-
-

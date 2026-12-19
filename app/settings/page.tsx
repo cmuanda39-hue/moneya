@@ -1,7 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
+import MoneyaLayout from "../../components/MoneyaLayout";
 import { supabase } from "../../lib/supabase/client";
 
 type Profile = {
@@ -151,7 +151,9 @@ export default function SettingsPage() {
       setMessage("Votre mot de passe a été modifié.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible de changer le mot de passe."
+        err instanceof Error
+          ? err.message
+          : "Impossible de changer le mot de passe."
       );
     } finally {
       setSaving(false);
@@ -170,271 +172,261 @@ export default function SettingsPage() {
   }
 
   const fieldClass =
-    "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800 outline-none transition focus:border-[#0B7653]";
-
-  if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-[#F7F8F6]">
-        <p className="text-sm text-gray-500">Chargement des paramètres...</p>
-      </main>
-    );
-  }
+    "w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800 outline-none transition focus:border-[#0B3D2E]";
 
   return (
-    <main className="min-h-screen bg-[#F7F8F6] px-4 py-8 text-[#24372F] sm:px-8">
-      <div className="mx-auto max-w-3xl">
-        <header className="mb-8">
-          <p className="text-sm font-bold tracking-widest text-[#0B7653]">
-            MONEYA
-          </p>
-          <h1 className="mt-2 text-3xl font-bold">Paramètres</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Gérez vos informations personnelles et la sécurité de votre compte.
-          </p>
-          <Link
-            href="/dashboard"
-            className="mt-5 inline-block text-sm font-semibold text-[#0B7653] hover:underline"
-          >
-            ← Retour au tableau de bord
-          </Link>
-        </header>
-
-        <section id="settings-categories" className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <a href="#profile" className="rounded-xl border border-gray-200 bg-white p-4 hover:border-[#0B7653]">
-            <span className="text-xl">◉</span>
-            <h2 className="mt-2 font-bold">Mon profil</h2>
-            <p className="mt-1 text-xs text-gray-500">Informations personnelles</p>
-          </a>
-          <a href="#security" className="rounded-xl border border-gray-200 bg-white p-4 hover:border-[#0B7653]">
-            <span className="text-xl">♙</span>
-            <h2 className="mt-2 font-bold">Sécurité et confidentialité</h2>
-            <p className="mt-1 text-xs text-gray-500">Mot de passe et sécurité</p>
-          </a>
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <span className="text-xl">▤</span>
-            <h2 className="mt-2 font-bold">Comptes financiers</h2>
-            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+    <MoneyaLayout
+      title="Paramètres"
+      subtitle="Gérez vos informations personnelles et la sécurité de votre compte."
+      active="settings"
+    >
+      <div className="mx-auto max-w-5xl">
+        {loading ? (
+          <div className="rounded-2xl border border-gray-100 bg-white p-12 text-center shadow-sm">
+            <p className="text-sm text-gray-500">Chargement des paramètres...</p>
           </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <span className="text-xl">▦</span>
-            <h2 className="mt-2 font-bold">Espaces et activités</h2>
-            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
-          </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <span className="text-xl">♧</span>
-            <h2 className="mt-2 font-bold">Notifications et rappels</h2>
-            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
-          </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <span className="text-xl">⚙</span>
-            <h2 className="mt-2 font-bold">Préférences</h2>
-            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
-          </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <span className="text-xl">▥</span>
-            <h2 className="mt-2 font-bold">Rapports et données</h2>
-            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
-          </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <span className="text-xl">✧</span>
-            <h2 className="mt-2 font-bold">Assistant MONEYA</h2>
-            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
-          </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <span className="text-xl">?</span>
-            <h2 className="mt-2 font-bold">Aide et assistance</h2>
-            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
-          </div>
-          <a href="#account" className="rounded-xl border border-gray-200 bg-white p-4 hover:border-[#0B7653]">
-            <span className="text-xl">◎</span>
-            <h2 className="mt-2 font-bold">Gestion du compte</h2>
-            <p className="mt-1 text-xs text-gray-500">Informations et déconnexion</p>
-          </a>
-        </section>
+        ) : (
+          <>
+            <section
+              id="settings-categories"
+              className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              <a href="#profile" className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition hover:border-[#0B3D2E]/40">
+                <span className="text-lg text-[#24372F]">◉</span>
+                <h2 className="mt-2 font-bold">Mon profil</h2>
+                <p className="mt-1 text-xs text-gray-500">Informations personnelles</p>
+              </a>
+              <a href="#security" className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition hover:border-[#0B3D2E]/40">
+                <span className="text-lg text-[#24372F]">♙</span>
+                <h2 className="mt-2 font-bold">Sécurité et confidentialité</h2>
+                <p className="mt-1 text-xs text-gray-500">Mot de passe et sécurité</p>
+              </a>
+              <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                <span className="text-lg text-[#24372F]">▤</span>
+                <h2 className="mt-2 font-bold">Comptes financiers</h2>
+                <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                <span className="text-lg text-[#24372F]">▦</span>
+                <h2 className="mt-2 font-bold">Espaces et activités</h2>
+                <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                <span className="text-lg text-[#24372F]">♧</span>
+                <h2 className="mt-2 font-bold">Notifications et rappels</h2>
+                <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                <span className="text-lg text-[#24372F]">⚙</span>
+                <h2 className="mt-2 font-bold">Préférences</h2>
+                <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                <span className="text-lg text-[#24372F]">▥</span>
+                <h2 className="mt-2 font-bold">Rapports et données</h2>
+                <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                <span className="text-lg text-[#24372F]">✧</span>
+                <h2 className="mt-2 font-bold">Assistant MONEYA</h2>
+                <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+                <span className="text-lg text-[#24372F]">?</span>
+                <h2 className="mt-2 font-bold">Aide et assistance</h2>
+                <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+              </div>
+              <a href="#account" className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm transition hover:border-[#0B3D2E]/40">
+                <span className="text-lg text-[#24372F]">◎</span>
+                <h2 className="mt-2 font-bold">Gestion du compte</h2>
+                <p className="mt-1 text-xs text-gray-500">Informations et déconnexion</p>
+              </a>
+            </section>
 
-        {error && (
-          <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+            {error && (
+              <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                {error}
+              </div>
+            )}
 
-        {message && (
-          <div className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-            {message}
-          </div>
-        )}
+            {message && (
+              <div className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+                {message}
+              </div>
+            )}
 
-        <section className="mb-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 id="profile" className="text-lg font-bold">Informations personnelles</h2>
-          <p className="mb-6 mt-1 text-sm text-gray-500">
-            Modifiez les informations associées à votre profil.
-          </p>
-
-          <form onSubmit={saveProfile} className="space-y-5">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <label className="block text-sm font-medium">
-                Nom
-                <input
-                  className={fieldClass + " mt-2"}
-                  value={profile.nom}
-                  onChange={(e) =>
-                    setProfile({ ...profile, nom: e.target.value })
-                  }
-                />
-              </label>
-
-              <label className="block text-sm font-medium">
-                Postnom
-                <input
-                  className={fieldClass + " mt-2"}
-                  value={profile.postnom}
-                  onChange={(e) =>
-                    setProfile({ ...profile, postnom: e.target.value })
-                  }
-                />
-              </label>
-
-              <label className="block text-sm font-medium">
-                Prénom
-                <input
-                  className={fieldClass + " mt-2"}
-                  value={profile.prenom}
-                  onChange={(e) =>
-                    setProfile({ ...profile, prenom: e.target.value })
-                  }
-                />
-              </label>
-
-              <label className="block text-sm font-medium">
-                Sexe
-                <select
-                  className={fieldClass + " mt-2"}
-                  value={profile.sexe}
-                  onChange={(e) =>
-                    setProfile({ ...profile, sexe: e.target.value })
-                  }
-                >
-                  <option value="">Non renseigné</option>
-                  <option value="Masculin">Masculin</option>
-                  <option value="Féminin">Féminin</option>
-                </select>
-              </label>
-
-              <label className="block text-sm font-medium">
-                Profession
-                <input
-                  className={fieldClass + " mt-2"}
-                  value={profile.metier}
-                  onChange={(e) =>
-                    setProfile({ ...profile, metier: e.target.value })
-                  }
-                />
-              </label>
-
-              <label className="block text-sm font-medium">
-                Date de naissance
-                <input
-                  type="date"
-                  className={fieldClass + " mt-2"}
-                  value={profile.date_naissance?.slice(0, 10) || ""}
-                  onChange={(e) =>
-                    setProfile({
-                      ...profile,
-                      date_naissance: e.target.value,
-                    })
-                  }
-                />
-              </label>
-            </div>
-
-            <div className="border-t border-gray-100 pt-5">
-              <p className="text-xs text-gray-500">Adresse e-mail du compte</p>
-              <p className="mt-1 text-sm font-semibold">{email}</p>
-              <p className="mt-1 text-xs text-gray-400">
-                L'adresse e-mail ne peut pas être modifiée ici.
+            <section className="mb-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h2 id="profile" className="text-lg font-bold">Informations personnelles</h2>
+              <p className="mb-6 mt-1 text-sm text-gray-500">
+                Modifiez les informations associées à votre profil.
               </p>
-            </div>
 
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-[#0B3D2E] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#145640] disabled:opacity-50"
-            >
-              {saving ? "Enregistrement..." : "Enregistrer les modifications"}
-            </button>
-          </form>
-        </section>
+              <form onSubmit={saveProfile} className="space-y-5">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <label className="block text-sm font-medium">
+                    Nom
+                    <input
+                      className={fieldClass + " mt-2"}
+                      value={profile.nom}
+                      onChange={(e) =>
+                        setProfile({ ...profile, nom: e.target.value })
+                      }
+                    />
+                  </label>
 
-        <section className="mb-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 id="security" className="text-lg font-bold">Sécurité du compte</h2>
-          <p className="mb-5 mt-1 text-sm text-gray-500">
-            Choisissez un nouveau mot de passe pour protéger votre compte.
-          </p>
+                  <label className="block text-sm font-medium">
+                    Postnom
+                    <input
+                      className={fieldClass + " mt-2"}
+                      value={profile.postnom}
+                      onChange={(e) =>
+                        setProfile({ ...profile, postnom: e.target.value })
+                      }
+                    />
+                  </label>
 
-          <form onSubmit={changePassword} className="space-y-4">
-            <label className="block text-sm font-medium">
-              Nouveau mot de passe
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                className={fieldClass + " mt-2"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="8 caractères minimum"
-              />
-            </label>
+                  <label className="block text-sm font-medium">
+                    Prénom
+                    <input
+                      className={fieldClass + " mt-2"}
+                      value={profile.prenom}
+                      onChange={(e) =>
+                        setProfile({ ...profile, prenom: e.target.value })
+                      }
+                    />
+                  </label>
 
-            <label className="block text-sm font-medium">
-              Confirmer le mot de passe
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={8}
-                className={fieldClass + " mt-2"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Répétez le mot de passe"
-              />
-            </label>
+                  <label className="block text-sm font-medium">
+                    Sexe
+                    <select
+                      className={fieldClass + " mt-2"}
+                      value={profile.sexe}
+                      onChange={(e) =>
+                        setProfile({ ...profile, sexe: e.target.value })
+                      }
+                    >
+                      <option value="">Non renseigné</option>
+                      <option value="Masculin">Masculin</option>
+                      <option value="Féminin">Féminin</option>
+                    </select>
+                  </label>
 
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl border border-[#0B3D2E] px-6 py-3 text-sm font-semibold text-[#0B3D2E] transition hover:bg-[#F0F5F1] disabled:opacity-50"
-            >
-              Modifier le mot de passe
-            </button>
-          </form>
-        </section>
+                  <label className="block text-sm font-medium">
+                    Profession
+                    <input
+                      className={fieldClass + " mt-2"}
+                      value={profile.metier}
+                      onChange={(e) =>
+                        setProfile({ ...profile, metier: e.target.value })
+                      }
+                    />
+                  </label>
 
-        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 id="account" className="text-lg font-bold">Votre compte MONEYA</h2>
-          <p className="mt-2 text-sm text-gray-500">
-            Type de compte :{" "}
-            <span className="font-semibold text-[#24372F]">
-              {profile.account_type || "Non renseigné"}
-            </span>
-          </p>
+                  <label className="block text-sm font-medium">
+                    Date de naissance
+                    <input
+                      type="date"
+                      className={fieldClass + " mt-2"}
+                      value={profile.date_naissance?.slice(0, 10) || ""}
+                      onChange={(e) =>
+                        setProfile({
+                          ...profile,
+                          date_naissance: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                </div>
 
-          <div className="mt-6 border-t border-gray-100 pt-5">
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-xl border border-red-200 px-6 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
-            >
-              Se déconnecter
-            </button>
-          </div>
-        </section>
+                <div className="border-t border-gray-100 pt-5">
+                  <p className="text-xs text-gray-500">Adresse e-mail du compte</p>
+                  <p className="mt-1 text-sm font-semibold">{email}</p>
+                  <p className="mt-1 text-xs text-gray-400">
+                    L'adresse e-mail ne peut pas être modifiée ici.
+                  </p>
+                </div>
 
-        <p className="mt-8 text-center text-xs text-gray-400">
-          MONEYA — Votre argent, votre sécurité.
-        </p>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-xl bg-[#0B3D2E] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#145640] disabled:opacity-50"
+                >
+                  {saving ? "Enregistrement..." : "Enregistrer les modifications"}
+                </button>
+              </form>
+            </section>
+
+            <section className="mb-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h2 id="security" className="text-lg font-bold">Sécurité du compte</h2>
+              <p className="mb-5 mt-1 text-sm text-gray-500">
+                Choisissez un nouveau mot de passe pour protéger votre compte.
+              </p>
+
+              <form onSubmit={changePassword} className="space-y-4">
+                <label className="block text-sm font-medium">
+                  Nouveau mot de passe
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    className={fieldClass + " mt-2"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="8 caractères minimum"
+                  />
+                </label>
+
+                <label className="block text-sm font-medium">
+                  Confirmer le mot de passe
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    className={fieldClass + " mt-2"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Répétez le mot de passe"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-xl border border-[#0B3D2E] px-6 py-3 text-sm font-semibold text-[#0B3D2E] transition hover:bg-[#F0F5F1] disabled:opacity-50"
+                >
+                  {saving ? "Modification..." : "Modifier le mot de passe"}
+                </button>
+              </form>
+            </section>
+
+            <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+              <h2 id="account" className="text-lg font-bold">Votre compte MONEYA</h2>
+              <p className="mt-2 text-sm text-gray-500">
+                Type de compte :{" "}
+                <span className="font-semibold text-[#24372F]">
+                  {profile.account_type || "Non renseigné"}
+                </span>
+              </p>
+
+              <div className="mt-6 border-t border-gray-100 pt-5">
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="rounded-xl border border-red-200 px-6 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                >
+                  Se déconnecter
+                </button>
+              </div>
+            </section>
+
+            <p className="mt-8 text-center text-xs text-gray-400">
+              MONEYA — Votre argent, votre sécurité.
+            </p>
+          </>
+        )}
       </div>
-    </main>
+    </MoneyaLayout>
   );
 }
-

@@ -1,7 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import Link from "next/link";
+import MoneyaLayout from "../../components/MoneyaLayout";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase/client";
 
@@ -208,26 +208,12 @@ export default function SavingsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f5f6f4] px-4 py-8 text-[#17352d] sm:px-8">
+    <MoneyaLayout
+      title="Épargne"
+      subtitle="Préparez vos projets, un objectif à la fois."
+      active="savings"
+    >
       <div className="mx-auto max-w-5xl">
-        <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-bold tracking-widest text-[#0b3d2e]">
-              MONEYA
-            </p>
-            <h1 className="mt-2 text-3xl font-bold">Épargne</h1>
-            <p className="mt-2 text-sm text-gray-500">
-              Préparez vos projets, un objectif à la fois.
-            </p>
-          </div>
-
-          <Link
-            href="/dashboard"
-            className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold hover:bg-gray-50"
-          >
-            ← Tableau de bord
-          </Link>
-        </header>
 
         {message && (
           <p className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">
@@ -489,8 +475,6 @@ export default function SavingsPage() {
           MONEYA vous aide à suivre votre argent. MONEYA n'est pas une banque.
         </p>
       </div>
-    </main>
+    </MoneyaLayout>
   );
 }
-
-
