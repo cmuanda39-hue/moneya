@@ -374,12 +374,6 @@ export default function DashboardPage() {
               <span className="mr-3">▦</span> Tableau de bord
             </div>
             <div className="rounded-xl px-4 py-3 text-sm text-white/65">
-              <span className="mr-3">↗</span> Entrées
-            </div>
-            <div className="rounded-xl px-4 py-3 text-sm text-white/65">
-              <span className="mr-3">↙</span> Sorties
-            </div>
-            <div className="rounded-xl px-4 py-3 text-sm text-white/65">
               <span className="mr-3">◷</span> Historique
             </div>
             <div className="rounded-xl px-4 py-3 text-sm text-white/65">
