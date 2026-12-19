@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import MoneyaLayout from "../../components/MoneyaLayout";
 import { supabase } from "../../lib/supabase/client";
+
+type ChatMessage = { role: "user" | "assistant"; content: string };
 
 type Profile = {
   nom: string;
@@ -65,6 +67,13 @@ const days = [
   { value: 0, label: "Dim" },
 ];
 
+const assistantSuggestions = [
+  "Comment faire un budget mensuel ?",
+  "Comment commencer à épargner avec un petit revenu ?",
+  "Comment suivre les dépenses de ma boutique ?",
+  "Comment sortir d'une dette ?",
+];
+
 const helpQuestions: [string, string][] = [
   ["Comment enregistrer une entrée ou une sortie ?", "Sur le tableau de bord, choisissez Entrée ou Sortie, sélectionnez le compte, indiquez le montant et une courte description, puis enregistrez. L'opération apparaît tout de suite dans l'Historique."],
   ["Comment retrouver une ancienne opération ?", "Ouvrez Historique. Tapez un mot dans la recherche, ou filtrez par type (entrées, dépenses) et par devise."],
@@ -125,6 +134,11 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [current, setCurrent] = useState<string | null>(null);
+  const [chat, setChat] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   const selectedWorkspace = useMemo(
     () => workspaces.find((workspace) => workspace.id === accountWorkspace),
@@ -256,6 +270,48 @@ export default function SettingsPage() {
   useEffect(() => {
     void loadSettings();
   }, []);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ block: "nearest" });
+  }, [chat, chatBusy]);
+
+  async function sendChat(preset?: string, mode?: "analyse") {
+    const text =
+      mode === "analyse"
+        ? "Analysez mes 30 derniers jours."
+        : (preset ?? chatInput).trim();
+    if (text.length < 2 || chatBusy) return;
+
+    const next: ChatMessage[] = [...chat, { role: "user", content: text }];
+    setChat(next);
+    setChatInput("");
+    setChatBusy(true);
+    setChatError("");
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Votre session a expiré. Reconnectez-vous.");
+
+      const response = await fetch("/api/assistant", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ messages: next.slice(-10), mode }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "L'assistant est indisponible.");
+      setChat([...next, { role: "assistant", content: result.answer }]);
+    } catch (err) {
+      setChatError(
+        err instanceof Error ? err.message : "L'assistant est indisponible pour le moment."
+      );
+    } finally {
+      setChatBusy(false);
+    }
+  }
 
   function openSection(id: string | null) {
     setError("");
@@ -847,9 +903,77 @@ export default function SettingsPage() {
 
             {current === "assistant" && (
             <section id="assistant" className="scroll-mt-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-bold">Assistant MONEYA</h2>
-              <p className="mt-2 text-sm text-gray-500">L'assistant financier sera disponible ici pour vous aider à comprendre vos entrées, vos sorties et vos habitudes de dépenses. Il ne réalisera jamais de transfert ni de modification financière à votre place.</p>
-              <p className="mt-3 text-xs text-gray-400">Module en préparation.</p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold">Assistant MONEYA</h2>
+                  <p className="mt-1 text-sm text-gray-500">Posez vos questions sur votre argent. L'assistant vous répond en français simple.</p>
+                </div>
+                {chat.length > 0 && (
+                  <button type="button" disabled={chatBusy} onClick={() => { setChat([]); setChatError(""); }} className="rounded-xl border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50">
+                    Nouvelle conversation
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-5 max-h-[28rem] min-h-[10rem] space-y-3 overflow-y-auto rounded-xl bg-[#F5F7F5] p-4">
+                {chat.length === 0 && !chatBusy && (
+                  <p className="text-sm text-gray-500">
+                    Bonjour ! Je peux vous aider à faire un budget, épargner, suivre vos dépenses ou utiliser MONEYA. Choisissez une question ci-dessous ou écrivez la vôtre.
+                  </p>
+                )}
+                {chat.map((message, index) => (
+                  <div key={index} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}>
+                    <div className={`max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "bg-[#0B3D2E] text-white" : "border border-gray-100 bg-white text-[#24372F]"}`}>
+                      {message.content}
+                    </div>
+                  </div>
+                ))}
+                {chatBusy && (
+                  <div className="flex justify-start">
+                    <div className="rounded-2xl border border-gray-100 bg-white px-4 py-3 text-sm text-gray-500">L'assistant réfléchit...</div>
+                  </div>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+
+              {chatError && (
+                <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{chatError}</p>
+              )}
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button type="button" disabled={chatBusy} onClick={() => void sendChat(undefined, "analyse")} className="rounded-full bg-[#0B3D2E] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#145640] disabled:opacity-50">
+                  Analyser mes 30 derniers jours
+                </button>
+                {chat.length === 0 && assistantSuggestions.map((item) => (
+                  <button key={item} type="button" disabled={chatBusy} onClick={() => void sendChat(item)} className="rounded-full border border-gray-200 px-3 py-1.5 text-xs font-medium text-[#0B3D2E] transition hover:bg-[#F0F5F1] disabled:opacity-50">
+                    {item}
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={(e) => { e.preventDefault(); void sendChat(); }} className="mt-4 space-y-3">
+                <textarea
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value.slice(0, 500))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void sendChat();
+                    }
+                  }}
+                  rows={2}
+                  placeholder="Écrivez votre question sur votre argent..."
+                  className={fieldClass}
+                />
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs text-gray-400">{chatInput.length}/500</span>
+                  <button type="submit" disabled={chatBusy} className={buttonClass}>Envoyer</button>
+                </div>
+              </form>
+
+              <p className="mt-4 text-xs leading-relaxed text-gray-400">
+                L'assistant répond seulement sur la gestion de l'argent et MONEYA. Pour « Analyser », seuls des totaux par catégorie sont utilisés (jamais vos descriptions ni votre nom). Il donne des repères généraux, ne remplace pas un conseiller et ne fait aucune opération à votre place.
+              </p>
             </section>
             )}
 
