@@ -1,7 +1,20 @@
+"use client";
 
 import Image from "next/image";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 export default function Home() {
+  const router = useRouter();
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      router.replace("/login");
+    }, 2000);
+
+    return () => window.clearTimeout(timer);
+  }, [router]);
+
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-[#0B3D2E] px-6 text-white">
       <div className="flex flex-col items-center text-center">

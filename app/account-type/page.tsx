@@ -1,40 +1,106 @@
-
 "use client";
 
 import Image from "next/image";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "../../lib/supabase/client";
 
-const accountTypes = [
+type AccountType = "personnel" | "entreprise" | "personnel_entreprise";
+
+const accountTypes: {
+  id: AccountType;
+  title: string;
+  description: string;
+  icon: string;
+}[] = [
   {
     id: "personnel",
     title: "Personnel",
-    description:
-      "Gérez vos revenus, dépenses et économies personnelles.",
+    description: "Gérez vos revenus, dépenses et économies personnelles.",
     icon: "user",
   },
   {
     id: "entreprise",
     title: "Entreprise",
-    description:
-      "Gérez les finances de votre entreprise et de ses activités.",
+    description: "Gérez les finances de votre entreprise et de ses activités.",
     icon: "building",
   },
   {
-    id: "hybride",
+    id: "personnel_entreprise",
     title: "Personnel / Entreprise",
-    description:
-      "Gérez vos finances personnelles et professionnelles dans des espaces séparés.",
+    description: "Gérez vos finances personnelles et professionnelles dans des espaces séparés.",
     icon: "briefcase",
   },
 ];
 
 export default function AccountTypePage() {
-  const [selected, setSelected] = useState("");
+  const router = useRouter();
+  const [selected, setSelected] = useState<AccountType | "">("");
+  const [companyName, setCompanyName] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleContinue() {
+    if (!selected) return;
+
+    const needsCompany = selected !== "personnel";
+
+    if (needsCompany && !companyName.trim()) {
+      setError("Veuillez saisir le nom de votre entreprise.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const { data: userData, error: userError } =
+        await supabase.auth.getUser();
+
+      if (userError) throw userError;
+
+      if (!userData.user) {
+        throw new Error("Votre session a expiré. Veuillez vous reconnecter.");
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("account_type")
+        .eq("user_id", userData.user.id)
+        .single();
+
+      if (profileError) throw profileError;
+
+      if (profile.account_type) {
+        router.replace("/dashboard");
+        return;
+      }
+
+      const { error: onboardingError } = await supabase.rpc(
+        "complete_moneya_onboarding",
+        {
+          p_account_type: selected,
+          p_company_name: needsCompany ? companyName.trim() : null,
+        }
+      );
+
+      if (onboardingError) throw onboardingError;
+
+      router.replace("/dashboard");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Une erreur est survenue. Veuillez réessayer."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#0B3D2E] px-4 py-10">
       <div className="mx-auto max-w-2xl">
-
         <header className="mb-8 flex flex-col items-center text-center">
           <Image
             src="/moneya-logo.webp"
@@ -50,13 +116,12 @@ export default function AccountTypePage() {
         </header>
 
         <section className="rounded-2xl bg-white p-6 shadow-xl sm:p-9">
-
           <div className="mb-8 text-center">
             <h1 className="text-2xl font-semibold text-[#173D30]">
               Choisissez votre type de compte
             </h1>
             <p className="mt-2 text-sm text-gray-500">
-              Sélectionnez l'espace qui correspond à vos besoins.
+              Sélectionnez l'espace qui correspond à vos besoins. Ce choix est définitif et ne pourra pas être modifié ensuite.
             </p>
           </div>
 
@@ -68,7 +133,11 @@ export default function AccountTypePage() {
                 <button
                   key={account.id}
                   type="button"
-                  onClick={() => setSelected(account.id)}
+                  disabled={loading}
+                  onClick={() => {
+                    setSelected(account.id);
+                    setError("");
+                  }}
                   className={`flex w-full items-center gap-4 rounded-xl border p-4 text-left transition ${
                     active
                       ? "border-[#F5A000] bg-[#FFF9ED] ring-2 ring-[#F5A000]/20"
@@ -82,14 +151,12 @@ export default function AccountTypePage() {
                         <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
                       </svg>
                     )}
-
                     {account.icon === "building" && (
                       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6">
                         <rect x="4" y="3" width="16" height="18" rx="1" />
                         <path d="M9 7h2m2 0h2M9 11h2m2 0h2M9 15h2m2 0h2M10 21v-3h4v3" />
                       </svg>
                     )}
-
                     {account.icon === "briefcase" && (
                       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6">
                         <rect x="3" y="7" width="18" height="14" rx="2" />
@@ -112,32 +179,52 @@ export default function AccountTypePage() {
                       ? "border-[#F5A000] bg-[#F5A000]"
                       : "border-gray-300"
                   }`}>
-                    {active && (
-                      <span className="h-2 w-2 rounded-full bg-white" />
-                    )}
+                    {active && <span className="h-2 w-2 rounded-full bg-white" />}
                   </div>
                 </button>
               );
             })}
           </div>
 
+          {(selected === "entreprise" ||
+            selected === "personnel_entreprise") && (
+            <div className="mt-6">
+              <label
+                htmlFor="companyName"
+                className="mb-2 block text-sm font-medium text-[#24372F]"
+              >
+                Nom de votre entreprise
+              </label>
+              <input
+                id="companyName"
+                type="text"
+                value={companyName}
+                onChange={(event) => setCompanyName(event.target.value)}
+                placeholder="Ex. : Moneya Services"
+                disabled={loading}
+                className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm text-gray-900 outline-none focus:border-[#0B7653] focus:ring-2 focus:ring-[#0B7653]/10"
+              />
+            </div>
+          )}
+
+          {error && (
+            <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              {error}
+            </p>
+          )}
+
           <button
             type="button"
-            disabled={!selected}
-            onClick={() =>
-              alert(
-                "Votre choix est sélectionné. L'enregistrement sera activé lors de la prochaine étape."
-              )
-            }
+            disabled={!selected || loading}
+            onClick={handleContinue}
             className="mt-8 w-full rounded-lg bg-[#0B3D2E] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#125640] disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Continuer
+            {loading ? "Enregistrement..." : "Continuer"}
           </button>
 
           <p className="mt-5 text-center text-xs text-gray-400">
             Un seul compte MONEYA par utilisateur.
           </p>
-
         </section>
       </div>
     </main>
