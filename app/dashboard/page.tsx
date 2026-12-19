@@ -375,7 +375,7 @@ export default function DashboardPage() {
             </div>
             <Link href="/history" className="block rounded-xl px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white"><span className="mr-3">◷</span> Historique</Link>
             <Link href="/savings" className="block rounded-xl px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white"><span className="mr-3">◇</span> Épargne</Link>
-            <div className="rounded-xl px-4 py-3 text-sm text-white/65"><span className="mr-3">⚙</span> Paramètres</div>
+            <Link href="/settings" className="block rounded-xl px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white"><span className="mr-3">⚙</span> Paramètres</Link>
           </nav>
 
           <div className="mt-auto border-t border-white/15 pt-5">
@@ -692,4 +692,5 @@ export default function DashboardPage() {
     </main>
   );
 }
+
 
