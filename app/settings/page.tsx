@@ -585,7 +585,7 @@ export default function SettingsPage() {
                 ["#accounts", "Comptes financiers", "Gérez vos comptes", "▤"],
                 ["#workspaces", "Espaces et activités", "Personnel et entreprise", "▦"],
                 ["#reminders", "Notifications et rappels", "Vos rappels personnels", "♧"],
-                ["#preferences", "Préférences", "Devise et langue", "⚙"],
+                ["#preferences", "Préférences", "Devise préférée", "⚙"],
                 ["#reports", "Rapports et données", "Accès à vos données", "▥"],
                 ["#assistant", "Assistant MONEYA", "Conseils et accompagnement", "✧"],
                 ["#help", "Aide et assistance", "Questions fréquentes", "?"],
@@ -810,7 +810,7 @@ export default function SettingsPage() {
             {current === "preferences" && (
             <section id="preferences" className="scroll-mt-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
               <h2 className="text-lg font-bold">Préférences</h2>
-              <p className="mb-5 mt-1 text-sm text-gray-500">Personnalisez l'affichage et les rapports de votre espace MONEYA.</p>
+              <p className="mb-5 mt-1 text-sm text-gray-500">Choisissez la devise que vous utilisez le plus souvent.</p>
               <form onSubmit={savePreferences} className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="text-sm font-medium">Devise préférée
@@ -818,20 +818,7 @@ export default function SettingsPage() {
                       <option value="USD">Dollar américain (USD)</option><option value="CDF">Franc congolais (CDF)</option>
                     </select>
                   </label>
-                  <label className="text-sm font-medium">Langue
-                    <select className={fieldClass} value={preferences.language} onChange={(e) => setPreferences({ ...preferences, language: e.target.value as "fr" | "en" })}>
-                      <option value="fr">Français</option><option value="en">English</option>
-                    </select>
-                  </label>
                 </div>
-                <label className="flex items-center gap-3 text-sm text-gray-700">
-                  <input type="checkbox" className="h-4 w-4 accent-[#0B3D2E]" checked={preferences.weekly_report_enabled} onChange={(e) => setPreferences({ ...preferences, weekly_report_enabled: e.target.checked })} />
-                  Activer les rapports financiers hebdomadaires
-                </label>
-                <label className="flex items-center gap-3 text-sm text-gray-700">
-                  <input type="checkbox" className="h-4 w-4 accent-[#0B3D2E]" checked={preferences.reminders_enabled} onChange={(e) => setPreferences({ ...preferences, reminders_enabled: e.target.checked })} />
-                  Autoriser les rappels personnels
-                </label>
                 <button type="submit" disabled={saving} className={buttonClass}>{saving ? "Enregistrement..." : "Enregistrer les préférences"}</button>
               </form>
             </section>
