@@ -199,6 +199,59 @@ export default function SettingsPage() {
           </Link>
         </header>
 
+        <section id="settings-categories" className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <a href="#profile" className="rounded-xl border border-gray-200 bg-white p-4 hover:border-[#0B7653]">
+            <span className="text-xl">◉</span>
+            <h2 className="mt-2 font-bold">Mon profil</h2>
+            <p className="mt-1 text-xs text-gray-500">Informations personnelles</p>
+          </a>
+          <a href="#security" className="rounded-xl border border-gray-200 bg-white p-4 hover:border-[#0B7653]">
+            <span className="text-xl">♙</span>
+            <h2 className="mt-2 font-bold">Sécurité et confidentialité</h2>
+            <p className="mt-1 text-xs text-gray-500">Mot de passe et sécurité</p>
+          </a>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <span className="text-xl">▤</span>
+            <h2 className="mt-2 font-bold">Comptes financiers</h2>
+            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <span className="text-xl">▦</span>
+            <h2 className="mt-2 font-bold">Espaces et activités</h2>
+            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <span className="text-xl">♧</span>
+            <h2 className="mt-2 font-bold">Notifications et rappels</h2>
+            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <span className="text-xl">⚙</span>
+            <h2 className="mt-2 font-bold">Préférences</h2>
+            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <span className="text-xl">▥</span>
+            <h2 className="mt-2 font-bold">Rapports et données</h2>
+            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <span className="text-xl">✧</span>
+            <h2 className="mt-2 font-bold">Assistant MONEYA</h2>
+            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <span className="text-xl">?</span>
+            <h2 className="mt-2 font-bold">Aide et assistance</h2>
+            <p className="mt-1 text-xs text-gray-500">Bientôt disponible</p>
+          </div>
+          <a href="#account" className="rounded-xl border border-gray-200 bg-white p-4 hover:border-[#0B7653]">
+            <span className="text-xl">◎</span>
+            <h2 className="mt-2 font-bold">Gestion du compte</h2>
+            <p className="mt-1 text-xs text-gray-500">Informations et déconnexion</p>
+          </a>
+        </section>
+
         {error && (
           <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             {error}
@@ -212,7 +265,7 @@ export default function SettingsPage() {
         )}
 
         <section className="mb-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold">Informations personnelles</h2>
+          <h2 id="profile" className="text-lg font-bold">Informations personnelles</h2>
           <p className="mb-6 mt-1 text-sm text-gray-500">
             Modifiez les informations associées à votre profil.
           </p>
@@ -313,7 +366,7 @@ export default function SettingsPage() {
         </section>
 
         <section className="mb-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold">Sécurité du compte</h2>
+          <h2 id="security" className="text-lg font-bold">Sécurité du compte</h2>
           <p className="mb-5 mt-1 text-sm text-gray-500">
             Choisissez un nouveau mot de passe pour protéger votre compte.
           </p>
@@ -358,7 +411,7 @@ export default function SettingsPage() {
         </section>
 
         <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-bold">Votre compte MONEYA</h2>
+          <h2 id="account" className="text-lg font-bold">Votre compte MONEYA</h2>
           <p className="mt-2 text-sm text-gray-500">
             Type de compte :{" "}
             <span className="font-semibold text-[#24372F]">
@@ -384,3 +437,4 @@ export default function SettingsPage() {
     </main>
   );
 }
+
