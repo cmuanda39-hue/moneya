@@ -373,9 +373,7 @@ export default function DashboardPage() {
             <div className="rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold">
               <span className="mr-3">▦</span> Tableau de bord
             </div>
-            <div className="rounded-xl px-4 py-3 text-sm text-white/65">
-              <span className="mr-3">◷</span> Historique
-            </div>
+            <Link href="/history" className="block rounded-xl px-4 py-3 text-sm text-white/65 transition hover:bg-white/10 hover:text-white"><span className="mr-3">◷</span> Historique</Link>
             <div className="rounded-xl px-4 py-3 text-sm text-white/65">
               <span className="mr-3">◇</span> Épargne
             </div>
