@@ -78,12 +78,6 @@ const helpQuestions: [string, string][] = [
   ["MONEYA est-elle une banque ?", "Non. MONEYA vous aide à suivre votre argent. Elle ne détient pas votre argent et ne fait aucun transfert."],
 ];
 
-const helpSuggestions = [
-  "Comment faire un budget mensuel ?",
-  "Comment commencer à épargner avec un petit revenu ?",
-  "Comment suivre les dépenses de ma boutique ?",
-];
-
 const fieldClass =
   "mt-2 w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800 outline-none transition focus:border-[#0B3D2E]";
 const buttonClass =
@@ -131,10 +125,6 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [current, setCurrent] = useState<string | null>(null);
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [asking, setAsking] = useState(false);
-  const [askError, setAskError] = useState("");
 
   const selectedWorkspace = useMemo(
     () => workspaces.find((workspace) => workspace.id === accountWorkspace),
@@ -266,42 +256,6 @@ export default function SettingsPage() {
   useEffect(() => {
     void loadSettings();
   }, []);
-
-  async function askHelp(event?: FormEvent<HTMLFormElement>, preset?: string) {
-    event?.preventDefault();
-    const text = (preset ?? question).trim();
-    if (text.length < 3) {
-      setAskError("Écrivez votre question avant de l'envoyer.");
-      return;
-    }
-    if (preset) setQuestion(preset);
-    setAsking(true);
-    setAskError("");
-    setAnswer("");
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const token = sessionData.session?.access_token;
-      if (!token) throw new Error("Votre session a expiré. Reconnectez-vous.");
-
-      const response = await fetch("/api/aide", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ question: text }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "L'aide est indisponible.");
-      setAnswer(result.answer);
-    } catch (err) {
-      setAskError(
-        err instanceof Error ? err.message : "L'aide est indisponible pour le moment."
-      );
-    } finally {
-      setAsking(false);
-    }
-  }
 
   function openSection(id: string | null) {
     setError("");
@@ -902,7 +856,7 @@ export default function SettingsPage() {
             {current === "help" && (
             <section id="help" className="scroll-mt-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
               <h2 className="text-lg font-bold">Aide et assistance</h2>
-              <p className="mt-1 text-sm text-gray-500">Trouvez une réponse rapide, ou posez votre propre question.</p>
+              <p className="mt-1 text-sm text-gray-500">Trouvez une réponse rapide aux questions les plus fréquentes.</p>
 
               <div className="mt-5 space-y-3 text-sm text-gray-600">
                 {helpQuestions.map(([q, r]) => (
@@ -913,54 +867,6 @@ export default function SettingsPage() {
                 ))}
               </div>
 
-              <div className="mt-8 border-t border-gray-100 pt-6">
-                <h3 className="font-bold text-[#24372F]">Posez votre question</h3>
-                <p className="mt-1 text-sm text-gray-500">
-                  Sur la gestion de votre argent ou l'utilisation de MONEYA. Les autres sujets ne sont pas traités.
-                </p>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {helpSuggestions.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      disabled={asking}
-                      onClick={() => void askHelp(undefined, item)}
-                      className="rounded-full border border-gray-200 px-3 py-1.5 text-xs font-medium text-[#0B3D2E] transition hover:bg-[#F0F5F1] disabled:opacity-50"
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
-
-                <form onSubmit={(e) => void askHelp(e)} className="mt-4 space-y-3">
-                  <textarea
-                    value={question}
-                    onChange={(e) => setQuestion(e.target.value.slice(0, 500))}
-                    rows={3}
-                    placeholder="Ex. : Comment réduire mes dépenses du mois ?"
-                    className={fieldClass}
-                  />
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs text-gray-400">{question.length}/500</span>
-                    <button type="submit" disabled={asking} className={buttonClass}>
-                      {asking ? "Réponse en cours..." : "Poser la question"}
-                    </button>
-                  </div>
-                </form>
-
-                {askError && (
-                  <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{askError}</p>
-                )}
-                {answer && (
-                  <div className="mt-4 whitespace-pre-line rounded-xl border border-[#0B3D2E]/15 bg-[#F0F5F1] p-4 text-sm leading-relaxed text-[#24372F]">
-                    {answer}
-                  </div>
-                )}
-                <p className="mt-4 text-xs text-gray-400">
-                  Cette aide donne des repères généraux. Elle ne remplace pas un conseiller professionnel et ne fait aucune opération à votre place.
-                </p>
-              </div>
             </section>
             )}
 
