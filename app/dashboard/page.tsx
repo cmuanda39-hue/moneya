@@ -370,7 +370,7 @@ export default function DashboardPage() {
   return (
     <MoneyaLayout
       title="Tableau de bord"
-      subtitle="Votre espace financier."
+      subtitle={isCompany ? `Entreprise : ${currentWorkspace?.name || ""}` : "Votre espace financier."}
       active="dashboard"
     >
       <div className="mx-auto max-w-7xl">
@@ -402,16 +402,31 @@ export default function DashboardPage() {
               </div>
             )}
 
-            <div className="mb-5">
-              <p className="text-sm font-semibold text-[#173D30]">
-                {currentWorkspace?.kind === "personal"
-                  ? "Espace personnel"
-                  : `Espace entreprise · ${currentWorkspace?.name || "Votre entreprise"}`}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">
-                Vos devises sont affichées séparément.
-              </p>
-            </div>
+            {isCompany ? (
+              <div className="mb-6 flex items-center gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#0B3D2E] text-2xl font-bold text-white">
+                  {(currentWorkspace?.name || "E").charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-[#A66A00]">
+                    Espace entreprise
+                  </p>
+                  <p className="mt-1 break-words text-2xl font-bold leading-tight text-[#173D30] sm:text-3xl">
+                    {currentWorkspace?.name || "Votre entreprise"}
+                  </p>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Vos devises sont affichées séparément.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="mb-5">
+                <p className="text-sm font-semibold text-[#173D30]">Espace personnel</p>
+                <p className="mt-1 text-xs text-gray-500">
+                  Vos devises sont affichées séparément.
+                </p>
+              </div>
+            )}
 
             <div className="grid gap-5 lg:grid-cols-2">
               {stats.map((stat) => (
