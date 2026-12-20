@@ -79,7 +79,7 @@ export default function DashboardPage() {
 
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
-          .select("prenom, full_name, account_type")
+          .select("nom, prenom, full_name, account_type")
           .eq("user_id", user.id)
           .single();
 
@@ -91,7 +91,7 @@ export default function DashboardPage() {
         }
 
         const displayName =
-          profile.prenom ||
+          [profile.prenom, profile.nom].filter(Boolean).join(" ").trim() ||
           profile.full_name ||
           user.email?.split("@")[0] ||
           "Utilisateur";
@@ -319,11 +319,6 @@ export default function DashboardPage() {
       setSavingTransaction(false);
     }
   }
-  async function logout() {
-    await supabase.auth.signOut();
-    router.replace("/login");
-  }
-
   if (loading) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#0B3D2E] text-white">
@@ -358,21 +353,14 @@ export default function DashboardPage() {
       active="dashboard"
     >
       <div className="mx-auto max-w-7xl">
-            <div className="mb-7">
-              <p className="text-sm text-gray-500">Bonjour,</p>
-              <h2 className="mt-1 text-2xl font-semibold text-[#173D30]">
+            <div className="mb-8">
+              <p className="text-xl text-gray-500 sm:text-2xl">Bonjour,</p>
+              <h2 className="mt-1 break-words text-4xl font-bold leading-tight text-[#173D30] sm:text-5xl">
                 {name} <span className="text-[#F5A000]">!</span>
               </h2>
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-3 text-sm text-gray-500">
                 Voici un aperçu de votre situation financière.
               </p>
-              <button
-                type="button"
-                onClick={logout}
-                className="mt-4 rounded-lg border border-gray-200 px-4 py-2 text-xs font-medium text-gray-600 transition hover:border-[#0B3D2E] hover:text-[#0B3D2E]"
-              >
-                Se déconnecter
-              </button>
             </div>
 
             {workspaces.length > 1 && (
