@@ -38,6 +38,25 @@ function money(value: number, currency: string) {
   return currency === "CDF" ? `${formatted} FC` : `${formatted} $`;
 }
 
+const companyIncomeCategories = [
+  "Vente de produits",
+  "Vente de services",
+  "Acompte client",
+  "Autre recette",
+];
+
+const companyExpenseCategories = [
+  "Achat de stock",
+  "Salaires",
+  "Transport",
+  "Loyer",
+  "Électricité et eau",
+  "Communication",
+  "Taxes et impôts",
+  "Entretien et réparations",
+  "Autre charge",
+];
+
 export default function DashboardPage() {
   const router = useRouter();
 
@@ -177,6 +196,8 @@ export default function DashboardPage() {
   const currentWorkspace = workspaces.find(
     (workspace) => workspace.id === activeWorkspace
   );
+
+  const isCompany = currentWorkspace?.kind === "company";
 
   const currentAccounts = accounts.filter(
     (account) => account.workspace_id === activeWorkspace
@@ -385,7 +406,7 @@ export default function DashboardPage() {
               <p className="text-sm font-semibold text-[#173D30]">
                 {currentWorkspace?.kind === "personal"
                   ? "Espace personnel"
-                  : currentWorkspace?.name || "Votre espace"}
+                  : `Espace entreprise · ${currentWorkspace?.name || "Votre entreprise"}`}
               </p>
               <p className="mt-1 text-xs text-gray-500">
                 Vos devises sont affichées séparément.
@@ -411,13 +432,13 @@ export default function DashboardPage() {
                   </p>
                   <div className="mt-6 grid grid-cols-2 gap-4 border-t border-gray-100 pt-5">
                     <div>
-                      <p className="text-xs text-gray-500">Entrées du mois</p>
+                      <p className="text-xs text-gray-500">{isCompany ? "Ventes du mois" : "Entrées du mois"}</p>
                       <p className="mt-2 text-base font-semibold text-[#16835B]">
                         + {money(stat.income, stat.currency)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500">Sorties du mois</p>
+                      <p className="text-xs text-gray-500">{isCompany ? "Charges du mois" : "Sorties du mois"}</p>
                       <p className="mt-2 text-base font-semibold text-[#C45B50]">
                         − {money(stat.expenses, stat.currency)}
                       </p>
@@ -425,7 +446,7 @@ export default function DashboardPage() {
                   </div>
                   <div className="mt-4 rounded-xl bg-[#F5F7F5] px-4 py-3">
                     <p className="text-xs text-gray-500">
-                      Reste du mois
+                      {isCompany ? "Bénéfice du mois" : "Reste du mois"}
                     </p>
                     <p className="mt-1 font-semibold text-[#173D30]">
                       {money(stat.remaining, stat.currency)}
@@ -439,7 +460,7 @@ export default function DashboardPage() {
               <div className="mb-6">
                 <h3 className="font-semibold text-[#173D30]">Nouvelle opération</h3>
                 <p className="mt-1 text-xs text-gray-500">
-                  Enregistre une entrée ou une dépense dans ton espace.
+                  {isCompany ? "Enregistrez une vente ou une charge de votre entreprise." : "Enregistre une entrée ou une dépense dans ton espace."}
                 </p>
               </div>
 
@@ -454,7 +475,7 @@ export default function DashboardPage() {
                         : "border-gray-200 text-gray-500"
                     }`}
                   >
-                    + Entrée
+                    {isCompany ? "+ Vente" : "+ Entrée"}
                   </button>
                   <button
                     type="button"
@@ -465,7 +486,7 @@ export default function DashboardPage() {
                         : "border-gray-200 text-gray-500"
                     }`}
                   >
-                    − Dépense
+                    {isCompany ? "− Charge" : "− Dépense"}
                   </button>
                 </div>
 
@@ -507,9 +528,28 @@ export default function DashboardPage() {
                       required
                       value={category}
                       onChange={(event) => setCategory(event.target.value)}
-                      placeholder={transactionType === "income" ? "Ex. : Salaire, Vente" : "Ex. : Transport, Nourriture"}
+                      list={isCompany ? "categories-entreprise" : undefined}
+                      placeholder={
+                        isCompany
+                          ? transactionType === "income"
+                            ? "Ex. : Vente de produits"
+                            : "Ex. : Achat de stock"
+                          : transactionType === "income"
+                            ? "Ex. : Salaire, Vente"
+                            : "Ex. : Transport, Nourriture"
+                      }
                       className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0B3D2E]"
                     />
+                    {isCompany && (
+                      <datalist id="categories-entreprise">
+                        {(transactionType === "income"
+                          ? companyIncomeCategories
+                          : companyExpenseCategories
+                        ).map((item) => (
+                          <option key={item} value={item} />
+                        ))}
+                      </datalist>
+                    )}
                   </div>
 
                   <div>
@@ -606,7 +646,7 @@ export default function DashboardPage() {
                           <p className="truncate text-sm font-medium text-[#24372F]">
                             {transaction.description ||
                               transaction.category ||
-                              (isIncome ? "Entrée d'argent" : "Dépense")}
+                              (isIncome ? (isCompany ? "Vente" : "Entrée d'argent") : (isCompany ? "Charge" : "Dépense"))}
                           </p>
                           <p className="mt-1 text-xs text-gray-400">
                             {new Date(transaction.transaction_date).toLocaleDateString("fr-FR")}
