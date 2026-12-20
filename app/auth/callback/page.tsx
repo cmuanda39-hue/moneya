@@ -28,11 +28,14 @@ export default function AuthCallbackPage() {
             await supabase.auth.exchangeCodeForSession(code);
 
           if (exchangeError) throw exchangeError;
-        } else if (tokenHash && type === "email") {
+        } else if (
+          tokenHash &&
+          (type === "signup" || type === "email")
+        ) {
           const { error: verifyError } =
             await supabase.auth.verifyOtp({
               token_hash: tokenHash,
-              type: "email",
+              type,
             });
 
           if (verifyError) throw verifyError;
