@@ -1,3 +1,4 @@
+
 "use client";
 
 import Image from "next/image";
@@ -37,7 +38,7 @@ export default function RegisterPage() {
       return;
     }
 
-    if (new Date(dateNaissance) >= new Date()) {
+    if (!dateNaissance || new Date(dateNaissance) >= new Date()) {
       setError("La date de naissance doit être dans le passé.");
       return;
     }
@@ -58,19 +59,19 @@ export default function RegisterPage() {
             date_naissance: dateNaissance,
             full_name: `${nom} ${postnom} ${prenom}`.trim(),
           },
-          emailRedirectTo: `${window.location.origin}/account-type`,
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       });
 
       if (signupError) throw signupError;
 
       if (data.session) {
-        router.push("/account-type");
+        router.replace("/account-type");
         return;
       }
 
       setSuccess(
-        "Votre inscription est enregistrée ! Consultez votre boîte e-mail pour confirmer votre adresse avant de continuer."
+        "Votre inscription est enregistrée ! Consultez votre boîte e-mail et cliquez sur le lien de confirmation pour activer votre compte."
       );
 
       formElement.reset();
@@ -88,7 +89,6 @@ export default function RegisterPage() {
   return (
     <main className="min-h-screen bg-[#0B3D2E] px-4 py-10 sm:px-6">
       <div className="mx-auto max-w-3xl">
-
         <header className="mb-8 flex flex-col items-center text-center">
           <Image
             src="/moneya-logo.webp"
@@ -105,7 +105,6 @@ export default function RegisterPage() {
         </header>
 
         <section className="rounded-3xl border border-white/40 bg-white p-6 shadow-2xl shadow-black/10 sm:p-10">
-
           <div className="mb-8">
             <div className="mb-3 h-1 w-10 rounded-full bg-[#F5A000]" />
 
@@ -119,7 +118,6 @@ export default function RegisterPage() {
           </div>
 
           <form className="space-y-7" onSubmit={handleSubmit}>
-
             <div>
               <h2 className="mb-4 text-sm font-semibold text-[#173D30]">
                 Informations personnelles
@@ -180,11 +178,7 @@ export default function RegisterPage() {
 
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <Field
-                    label="Adresse e-mail"
-                    name="email"
-                    type="email"
-                  />
+                  <Field label="Adresse e-mail" name="email" type="email" />
                 </div>
 
                 <div>
@@ -250,19 +244,13 @@ export default function RegisterPage() {
             </div>
 
             {error && (
-              <p
-                role="alert"
-                className="rounded-xl border border-red-100 bg-red-50 p-3 text-sm leading-5 text-red-700"
-              >
+              <p role="alert" className="rounded-xl border border-red-100 bg-red-50 p-3 text-sm leading-5 text-red-700">
                 {error}
               </p>
             )}
 
             {success && (
-              <p
-                role="status"
-                className="rounded-xl border border-green-100 bg-green-50 p-3 text-sm leading-5 text-green-800"
-              >
+              <p role="status" className="rounded-xl border border-green-100 bg-green-50 p-3 text-sm leading-5 text-green-800">
                 {success}
               </p>
             )}
@@ -278,7 +266,7 @@ export default function RegisterPage() {
 
           <div className="mt-8 border-t border-gray-100 pt-6 text-center">
             <p className="text-sm text-gray-500">
-              Vous avez déjà  un compte ?
+              Vous avez déjà un compte ?
             </p>
 
             <Link
