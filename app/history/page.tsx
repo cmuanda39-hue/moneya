@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -110,7 +110,7 @@ export default function HistoryPage() {
       ];
 
       if (!ids.length) {
-        throw new Error("Aucun espace financier trouvÃ©.");
+        throw new Error("Aucun espace financier trouvé.");
       }
 
       const [workspaceResult, accountResult, transactionResult] =
@@ -155,7 +155,7 @@ export default function HistoryPage() {
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Erreur de chargement des donnÃ©es."
+        err instanceof Error ? err.message : "Erreur de chargement des données."
       );
     } finally {
       setLoading(false);
@@ -288,22 +288,22 @@ export default function HistoryPage() {
     );
 
     if (!account) {
-      setFormError("SÃ©lectionne un compte financier valide.");
+      setFormError("Sélectionne un compte financier valide.");
       return;
     }
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      setFormError("Le montant doit Ãªtre supÃ©rieur Ã  zÃ©ro.");
+      setFormError("Le montant doit être supérieur à zéro.");
       return;
     }
 
     if (!formCategory.trim()) {
-      setFormError("Indique la catÃ©gorie de cette opÃ©ration.");
+      setFormError("Indique la catégorie de cette opération.");
       return;
     }
 
     if (!formDate) {
-      setFormError("Indique la date de l'opÃ©ration.");
+      setFormError("Indique la date de l'opération.");
       return;
     }
 
@@ -330,7 +330,7 @@ export default function HistoryPage() {
 
         if (updateError) throw updateError;
 
-        setSuccess("OpÃ©ration modifiÃ©e avec succÃ¨s.");
+        setSuccess("Opération modifiée avec succès.");
       } else {
         const { error: insertError } = await supabase
           .from("financial_transactions")
@@ -338,7 +338,7 @@ export default function HistoryPage() {
 
         if (insertError) throw insertError;
 
-        setSuccess("OpÃ©ration enregistrÃ©e avec succÃ¨s.");
+        setSuccess("Opération enregistrée avec succès.");
       }
 
       setShowForm(false);
@@ -348,7 +348,7 @@ export default function HistoryPage() {
       setFormError(
         err instanceof Error
           ? err.message
-          : "Impossible d'enregistrer cette opÃ©ration."
+          : "Impossible d'enregistrer cette opération."
       );
     } finally {
       setSaving(false);
@@ -357,10 +357,10 @@ export default function HistoryPage() {
 
   async function deleteTransaction(item: Transaction) {
     const label =
-      item.description || item.category || "cette opÃ©ration";
+      item.description || item.category || "cette opération";
 
     const confirmed = window.confirm(
-      `Veux-tu vraiment supprimer Â« ${label} Â» ? Cette action est dÃ©finitive.`
+      `Veux-tu vraiment supprimer « ${label} » ? Cette action est définitive.`
     );
 
     if (!confirmed) return;
@@ -378,7 +378,7 @@ export default function HistoryPage() {
 
       if (deleteError) throw deleteError;
 
-      setSuccess("OpÃ©ration supprimÃ©e.");
+      setSuccess("Opération supprimée.");
       setTransactions((previous) =>
         previous.filter((transaction) => transaction.id !== item.id)
       );
@@ -386,7 +386,7 @@ export default function HistoryPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Impossible de supprimer cette opÃ©ration."
+          : "Impossible de supprimer cette opération."
       );
     } finally {
       setDeletingId("");
@@ -404,8 +404,8 @@ export default function HistoryPage() {
 
   return (
     <MoneyaLayout
-      title="Gestion financiÃ¨re"
-      subtitle="Suivez, contrÃ´lez et gÃ©rez toutes vos opÃ©rations."
+      title="Gestion financière"
+      subtitle="Suivez, contrôlez et gérez toutes vos opérations."
       active="history"
     >
       <div className="mx-auto max-w-6xl space-y-6">
@@ -455,10 +455,10 @@ export default function HistoryPage() {
         <section className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-[#173D30]">
-              EntrÃ©es et dÃ©penses
+              Entrées et dépenses
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              Enregistre et contrÃ´le les mouvements de ton activitÃ©.
+              Enregistre et contrôle les mouvements de ton activité.
             </p>
           </div>
 
@@ -469,7 +469,7 @@ export default function HistoryPage() {
               disabled={!workspaceId || currentAccounts.length === 0}
               className="rounded-xl bg-[#16835B] px-4 py-3 text-sm font-semibold text-white hover:bg-[#116B49] disabled:opacity-50"
             >
-              + Nouvelle entrÃ©e
+              + Nouvelle entrée
             </button>
 
             <button
@@ -478,7 +478,7 @@ export default function HistoryPage() {
               disabled={!workspaceId || currentAccounts.length === 0}
               className="rounded-xl bg-[#C45B50] px-4 py-3 text-sm font-semibold text-white hover:bg-[#A94840] disabled:opacity-50"
             >
-              + Nouvelle dÃ©pense
+              + Nouvelle dépense
             </button>
           </div>
         </section>
@@ -490,10 +490,10 @@ export default function HistoryPage() {
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-[#173D30]">
-                  {editingId ? "Modifier l'opÃ©ration" : "Nouvelle opÃ©ration"}
+                  {editingId ? "Modifier l'opération" : "Nouvelle opération"}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Tous les champs marquÃ©s doivent Ãªtre renseignÃ©s.
+                  Tous les champs marqués doivent être renseignés.
                 </p>
               </div>
 
@@ -521,7 +521,7 @@ export default function HistoryPage() {
                   }`}
                 >
                   <span className="block text-sm font-semibold">
-                    EntrÃ©e d'argent
+                    Entrée d'argent
                   </span>
                   <span className="mt-1 block text-xs opacity-75">
                     Vente, prestation, recette...
@@ -538,7 +538,7 @@ export default function HistoryPage() {
                   }`}
                 >
                   <span className="block text-sm font-semibold">
-                    DÃ©pense
+                    Dépense
                   </span>
                   <span className="mt-1 block text-xs opacity-75">
                     Achat, loyer, transport...
@@ -560,7 +560,7 @@ export default function HistoryPage() {
                     <option value="">Choisir un compte</option>
                     {currentAccounts.map((account) => (
                       <option key={account.id} value={account.id}>
-                        {account.name} â€” {account.currency}
+                        {account.name} — {account.currency}
                       </option>
                     ))}
                   </select>
@@ -584,7 +584,7 @@ export default function HistoryPage() {
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
-                    CatÃ©gorie *
+                    Catégorie *
                   </label>
                   <input
                     required
@@ -608,7 +608,7 @@ export default function HistoryPage() {
                     onChange={(event) => setFormPayment(event.target.value)}
                     className="w-full rounded-xl border border-gray-200 bg-white p-3 text-sm outline-none focus:border-[#0B3D2E]"
                   >
-                    <option value="cash">EspÃ¨ces</option>
+                    <option value="cash">Espèces</option>
                     <option value="mobile">Mobile Money</option>
                     <option value="bank">Banque</option>
                   </select>
@@ -616,7 +616,7 @@ export default function HistoryPage() {
 
                 <div>
                   <label className="mb-2 block text-sm font-semibold text-gray-700">
-                    Date de l'opÃ©ration *
+                    Date de l'opération *
                   </label>
                   <input
                     required
@@ -636,7 +636,7 @@ export default function HistoryPage() {
                     onChange={(event) =>
                       setFormDescription(event.target.value)
                     }
-                    placeholder="DÃ©tails complÃ©mentaires..."
+                    placeholder="Détails complémentaires..."
                     className="w-full rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-[#0B3D2E]"
                   />
                 </div>
@@ -657,7 +657,7 @@ export default function HistoryPage() {
                   ? "Enregistrement..."
                   : editingId
                     ? "Enregistrer les modifications"
-                    : "Enregistrer l'opÃ©ration"}
+                    : "Enregistrer l'opération"}
               </button>
             </form>
           </section>
@@ -668,7 +668,7 @@ export default function HistoryPage() {
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="font-bold text-[#173D30]">
-              SynthÃ¨se financiÃ¨re
+              Synthèse financière
             </h2>
             <span className="text-xs text-gray-500">
               Selon les filtres actifs
@@ -688,7 +688,7 @@ export default function HistoryPage() {
                 >
                   <div className="mb-4 flex items-center justify-between">
                     <h3 className="font-bold text-[#173D30]">
-                      TrÃ©sorerie {curr}
+                      Trésorerie {curr}
                     </h3>
                     <span className="rounded-lg bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
                       {curr}
@@ -697,14 +697,14 @@ export default function HistoryPage() {
 
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <p className="text-xs text-gray-500">EntrÃ©es</p>
+                      <p className="text-xs text-gray-500">Entrées</p>
                       <p className="mt-2 text-sm font-bold text-[#16835B]">
                         {money(income, curr)}
                       </p>
                     </div>
 
                     <div>
-                      <p className="text-xs text-gray-500">DÃ©penses</p>
+                      <p className="text-xs text-gray-500">Dépenses</p>
                       <p className="mt-2 text-sm font-bold text-[#C45B50]">
                         {money(expense, curr)}
                       </p>
@@ -717,7 +717,7 @@ export default function HistoryPage() {
                           net >= 0 ? "text-[#173D30]" : "text-[#C45B50]"
                         }`}
                       >
-                        {net < 0 ? "âˆ’ " : ""}
+                        {net < 0 ? "− " : ""}
                         {money(net, curr)}
                       </p>
                     </div>
@@ -737,7 +737,7 @@ export default function HistoryPage() {
                 Recherche et filtres
               </h2>
               <p className="mt-1 text-xs text-gray-500">
-                Affine les opÃ©rations Ã  consulter.
+                Affine les opérations à consulter.
               </p>
             </div>
 
@@ -746,7 +746,7 @@ export default function HistoryPage() {
               onClick={clearFilters}
               className="text-sm font-semibold text-[#0B7653] hover:underline"
             >
-              RÃ©initialiser les filtres
+              Réinitialiser les filtres
             </button>
           </div>
 
@@ -754,7 +754,7 @@ export default function HistoryPage() {
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Rechercher une opÃ©ration..."
+              placeholder="Rechercher une opération..."
               className="rounded-xl border border-gray-200 bg-white p-3 text-sm outline-none focus:border-[#0B3D2E]"
             />
 
@@ -763,9 +763,9 @@ export default function HistoryPage() {
               onChange={(event) => setType(event.target.value)}
               className="rounded-xl border border-gray-200 bg-white p-3 text-sm outline-none focus:border-[#0B3D2E]"
             >
-              <option value="all">Toutes les opÃ©rations</option>
-              <option value="income">EntrÃ©es uniquement</option>
-              <option value="expense">DÃ©penses uniquement</option>
+              <option value="all">Toutes les opérations</option>
+              <option value="income">Entrées uniquement</option>
+              <option value="expense">Dépenses uniquement</option>
             </select>
 
             <select
@@ -824,32 +824,32 @@ export default function HistoryPage() {
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-bold text-[#173D30]">
-                Journal des opÃ©rations
+                Journal des opérations
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Historique dÃ©taillÃ© de ton activitÃ© financiÃ¨re.
+                Historique détaillé de ton activité financière.
               </p>
             </div>
 
             <span className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-600">
-              {visible.length} opÃ©ration(s)
+              {visible.length} opération(s)
             </span>
           </div>
 
           {loading ? (
             <p className="py-12 text-center text-sm text-gray-500">
-              Chargement des opÃ©rations...
+              Chargement des opérations...
             </p>
           ) : visible.length === 0 ? (
             <div className="py-12 text-center">
               <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-gray-100 text-xl text-gray-400">
-                â—·
+                ◷
               </div>
               <p className="font-semibold text-gray-700">
-                Aucune opÃ©ration trouvÃ©e
+                Aucune opération trouvée
               </p>
               <p className="mt-2 text-sm text-gray-500">
-                Modifie tes filtres ou enregistre ta premiÃ¨re opÃ©ration.
+                Modifie tes filtres ou enregistre ta première opération.
               </p>
             </div>
           ) : (
@@ -873,32 +873,32 @@ export default function HistoryPage() {
                             : "bg-red-50 text-[#C45B50]"
                         }`}
                       >
-                        {income ? "+" : "âˆ’"}
+                        {income ? "+" : "−"}
                       </div>
 
                       <div className="min-w-0">
                         <p className="truncate text-sm font-bold text-gray-800">
                           {item.description ||
                             item.category ||
-                            (income ? "EntrÃ©e" : "DÃ©pense")}
+                            (income ? "Entrée" : "Dépense")}
                         </p>
 
                         <p className="mt-1 text-xs text-gray-500">
                           {formatDate(item.transaction_date)}
-                          {" Â· "}
-                          {item.category || "Sans catÃ©gorie"}
+                          {" · "}
+                          {item.category || "Sans catégorie"}
                         </p>
 
                         <p className="mt-1 text-xs text-gray-500">
                           {account?.name || "Compte"}
-                          {" Â· "}
+                          {" · "}
                           {item.payment_method === "cash"
-                            ? "EspÃ¨ces"
+                            ? "Espèces"
                             : item.payment_method === "mobile"
                               ? "Mobile Money"
                               : item.payment_method === "bank"
                                 ? "Banque"
-                                : item.payment_method || "Non prÃ©cisÃ©"}
+                                : item.payment_method || "Non précisé"}
                         </p>
                       </div>
                     </div>
@@ -909,7 +909,7 @@ export default function HistoryPage() {
                           income ? "text-[#16835B]" : "text-[#C45B50]"
                         }`}
                       >
-                        {income ? "+" : "âˆ’"}
+                        {income ? "+" : "−"}
                         {money(
                           Number(item.amount),
                           account?.currency || "USD"
@@ -947,7 +947,7 @@ export default function HistoryPage() {
         </section>
 
         <p className="pb-6 text-center text-xs text-gray-400">
-          MONEYA vous aide Ã  suivre votre argent. MONEYA n'est pas une banque.
+          MONEYA vous aide à suivre votre argent. MONEYA n'est pas une banque.
         </p>
       </div>
     </MoneyaLayout>
