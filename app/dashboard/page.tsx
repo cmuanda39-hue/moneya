@@ -407,6 +407,7 @@ function trend(
 ): { text: string; up: boolean } | null {
   if (before <= 0) return null;
   const pct = Math.round(((now - before) / before) * 100);
+
   return {
     text: `${pct >= 0 ? "▲ +" : "▼ "}${pct} % vs mois dernier`,
     up: pct >= 0,
@@ -417,6 +418,7 @@ function money(value: number, currency: string) {
   const formatted = Math.abs(value).toLocaleString("fr-FR", {
     maximumFractionDigits: 2,
   });
+
   return currency === "CDF" ? `${formatted} FC` : `${formatted} $`;
 }
 
@@ -446,6 +448,13 @@ export default function DashboardPage() {
   const [savingSector, setSavingSector] = useState(false);
   const [sectorError, setSectorError] = useState("");
   const [sectorMessage, setSectorMessage] = useState("");
+
+  // Gestion des espaces d'entreprise
+  const [showCreateWorkspace, setShowCreateWorkspace] = useState(false);
+  const [newWorkspaceName, setNewWorkspaceName] = useState("");
+  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
+  const [workspaceError, setWorkspaceError] = useState("");
+  const [workspaceMessage, setWorkspaceMessage] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -557,7 +566,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const now = new Date();
+
     setMonthStart(new Date(now.getFullYear(), now.getMonth(), 1));
+
     setTransactionDate(
       new Date(now.getTime() - now.getTimezoneOffset() * 60000)
         .toISOString()
@@ -623,6 +634,101 @@ export default function DashboardPage() {
       );
     } finally {
       setSavingSector(false);
+    }
+  }
+
+  // Créer un nouvel espace d'entreprise
+  async function createCompanyWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const cleanName = newWorkspaceName.trim();
+
+    if (!cleanName) {
+      setWorkspaceError("Indique le nom de ton nouvel espace.");
+      return;
+    }
+
+    if (cleanName.length > 100) {
+      setWorkspaceError("Le nom ne peut pas dépasser 100 caractères.");
+      return;
+    }
+
+    if (creatingWorkspace) return;
+
+    setCreatingWorkspace(true);
+    setWorkspaceError("");
+    setWorkspaceMessage("");
+
+    try {
+      const { data: authData, error: authError } =
+        await supabase.auth.getUser();
+
+      if (authError || !authData.user) {
+        throw new Error("Ta session a expiré. Reconnecte-toi.");
+      }
+
+      const { data: workspaceId, error: createError } =
+        await supabase.rpc("create_moneya_workspace", {
+          p_name: cleanName,
+          p_kind: "company",
+        });
+
+      if (createError) throw createError;
+
+      if (!workspaceId) {
+        throw new Error("La création de l'espace n'a pas abouti.");
+      }
+
+      const { data: workspaceData, error: workspaceLoadError } =
+        await supabase
+          .from("workspaces")
+          .select("id, name, kind, sector")
+          .eq("id", workspaceId)
+          .single();
+
+      if (workspaceLoadError) throw workspaceLoadError;
+
+      const { data: accountData, error: accountLoadError } =
+        await supabase
+          .from("financial_accounts")
+          .select("id, workspace_id, name, currency, initial_balance")
+          .eq("workspace_id", workspaceId);
+
+      if (accountLoadError) throw accountLoadError;
+
+      setWorkspaces((previous) => [
+        ...previous.filter((item) => item.id !== workspaceData.id),
+        workspaceData as Workspace,
+      ]);
+
+      setAccounts((previous) => [
+        ...previous.filter((item) => item.workspace_id !== workspaceId),
+        ...(accountData || []),
+      ]);
+
+      setTransactions((previous) =>
+        previous.filter((item) => item.workspace_id !== workspaceId)
+      );
+
+      setActiveWorkspace(workspaceId);
+      setSelectedAccountId("");
+      setCategory("");
+      setAmount("");
+      setDescription("");
+      setNewWorkspaceName("");
+      setShowCreateWorkspace(false);
+
+      setWorkspaceMessage(
+        `L'espace « ${cleanName} » a été créé avec succès.`
+      );
+    } catch (err) {
+      setWorkspaceError(
+        err instanceof Error
+          ? err.message
+          : "Impossible de créer cet espace."
+      );
+    } finally {
+      setCreatingWorkspace(false);
     }
   }
 
@@ -732,6 +838,7 @@ export default function DashboardPage() {
 
         const sales = sum(month, "income");
         const charges = sum(month, "expense");
+
         const initial = accs.reduce(
           (total, a) => total + Number(a.initial_balance || 0),
           0
@@ -912,27 +1019,130 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {workspaces.length > 1 && (
-          <div className="mb-7 flex flex-wrap gap-2">
-            {workspaces.map((workspace) => (
+        {/* Gestion et création des espaces */}
+        {workspaces.some((workspace) => workspace.kind === "company") && (
+          <div className="mb-6 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-semibold text-[#173D30]">
+                  Mes espaces financiers
+                </h3>
+                <p className="mt-1 text-xs text-gray-500">
+                  Chaque activité possède ses propres comptes et opérations.
+                </p>
+              </div>
+
               <button
-                key={workspace.id}
+                type="button"
                 onClick={() => {
-                  setActiveWorkspace(workspace.id);
-                  setSelectedAccountId("");
-                  setSectorError("");
-                  setSectorMessage("");
-                  setCategory("");
+                  setShowCreateWorkspace((value) => !value);
+                  setWorkspaceError("");
+                  setWorkspaceMessage("");
                 }}
-                className={`rounded-lg px-4 py-2.5 text-sm font-medium transition ${
-                  activeWorkspace === workspace.id
-                    ? "bg-[#0B3D2E] text-white"
-                    : "border border-gray-200 bg-white text-gray-600 hover:border-[#0B7653]"
-                }`}
+                className="rounded-xl bg-[#0B3D2E] px-4 py-3 text-sm font-semibold text-white hover:bg-[#124C3B]"
               >
-                {workspace.kind === "personal" ? "Personnel" : workspace.name}
+                + Ajouter un espace
               </button>
-            ))}
+            </div>
+
+            {showCreateWorkspace && (
+              <form
+                onSubmit={createCompanyWorkspace}
+                className="mt-5 border-t border-gray-100 pt-5"
+              >
+                <label
+                  htmlFor="new-workspace-name"
+                  className="mb-2 block text-sm font-semibold text-[#173D30]"
+                >
+                  Nom de la nouvelle activité
+                </label>
+
+                <input
+                  id="new-workspace-name"
+                  type="text"
+                  maxLength={100}
+                  required
+                  value={newWorkspaceName}
+                  onChange={(event) =>
+                    setNewWorkspaceName(event.target.value)
+                  }
+                  placeholder="Ex. : Restaurant, Boutique, Transport..."
+                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-[#0B3D2E]"
+                />
+
+                <p className="mt-2 text-xs text-gray-500">
+                  Un espace indépendant sera créé avec ses comptes USD et CDF.
+                </p>
+
+                {workspaceError && (
+                  <p className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {workspaceError}
+                  </p>
+                )}
+
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <button
+                    type="submit"
+                    disabled={creatingWorkspace}
+                    className="rounded-xl bg-[#0B3D2E] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {creatingWorkspace
+                      ? "Création..."
+                      : "Créer l'espace"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateWorkspace(false)}
+                    className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600"
+                  >
+                    Annuler
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {workspaceMessage && (
+              <p className="mt-4 text-sm text-green-700">
+                {workspaceMessage}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Sélection de l'espace actif */}
+        {workspaces.length > 0 && (
+          <div className="mb-7">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
+              Changer d'espace
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              {workspaces.map((workspace) => (
+                <button
+                  key={workspace.id}
+                  onClick={() => {
+                    setActiveWorkspace(workspace.id);
+                    setSelectedAccountId("");
+                    setSectorError("");
+                    setSectorMessage("");
+                    setCategory("");
+                    setFormError("");
+                    setFormSuccess("");
+                    setWorkspaceMessage("");
+                  }}
+                  className={`rounded-lg px-4 py-2.5 text-sm font-medium transition ${
+                    activeWorkspace === workspace.id
+                      ? "bg-[#0B3D2E] text-white"
+                      : "border border-gray-200 bg-white text-gray-600 hover:border-[#0B7653]"
+                  }`}
+                >
+                  {workspace.kind === "personal"
+                    ? "Personnel"
+                    : workspace.name}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -1448,6 +1658,7 @@ export default function DashboardPage() {
                 const account = currentAccounts.find(
                   (item) => item.id === transaction.account_id
                 );
+
                 const isIncome = transaction.transaction_type === "income";
 
                 return (
