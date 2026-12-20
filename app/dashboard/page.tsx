@@ -31,6 +31,12 @@ type Transaction = {
   payment_method?: string | null;
 };
 
+function trend(now: number, before: number): { text: string; up: boolean } | null {
+  if (before <= 0) return null;
+  const pct = Math.round(((now - before) / before) * 100);
+  return { text: `${pct >= 0 ? "▲ +" : "▼ "}${pct} % vs mois dernier`, up: pct >= 0 };
+}
+
 function money(value: number, currency: string) {
   const formatted = Math.abs(value).toLocaleString("fr-FR", {
     maximumFractionDigits: 2,
@@ -265,6 +271,76 @@ export default function DashboardPage() {
     });
   }, [currentAccounts, currentTransactions, monthStart]);
 
+  const companyStats = useMemo(() => {
+    if (!monthStart) return [];
+    const prevStart = new Date(monthStart.getFullYear(), monthStart.getMonth() - 1, 1);
+    const nextStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+
+    return ["USD", "CDF"]
+      .map((currency) => {
+        const accs = currentAccounts.filter((a) => a.currency === currency);
+        const ids = new Set(accs.map((a) => a.id));
+        const ops = currentTransactions.filter((t) => ids.has(t.account_id));
+        const sum = (list: Transaction[], type: string) =>
+          list
+            .filter((t) => t.transaction_type === type)
+            .reduce((total, t) => total + Number(t.amount), 0);
+        const within = (t: Transaction, from: Date, to: Date) => {
+          const d = new Date(t.transaction_date);
+          return d >= from && d < to;
+        };
+
+        const month = ops.filter((t) => within(t, monthStart, nextStart));
+        const prev = ops.filter((t) => within(t, prevStart, monthStart));
+        const todayOps = ops.filter(
+          (t) => String(t.transaction_date).slice(0, 10) === transactionDate
+        );
+
+        const cats: Record<string, number> = {};
+        for (const t of month) {
+          if (t.transaction_type === "expense") {
+            const key = t.category || "Sans catégorie";
+            cats[key] = (cats[key] || 0) + Number(t.amount);
+          }
+        }
+
+        const sales = sum(month, "income");
+        const charges = sum(month, "expense");
+        const initial = accs.reduce((total, a) => total + Number(a.initial_balance || 0), 0);
+
+        return {
+          currency,
+          hasAccounts: accs.length > 0,
+          treasury: initial + sum(ops, "income") - sum(ops, "expense"),
+          sales,
+          charges,
+          profit: sales - charges,
+          margin: sales > 0 ? Math.round(((sales - charges) / sales) * 100) : null,
+          prevSales: sum(prev, "income"),
+          prevCharges: sum(prev, "expense"),
+          todaySales: sum(todayOps, "income"),
+          todayCharges: sum(todayOps, "expense"),
+          topCats: Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 5),
+        };
+      })
+      .filter((c) => c.hasAccounts);
+  }, [currentAccounts, currentTransactions, monthStart, transactionDate]);
+
+  const todayCount = currentTransactions.filter(
+    (t) => String(t.transaction_date).slice(0, 10) === transactionDate
+  ).length;
+  const lastDate = currentTransactions.reduce((max, t) => {
+    const d = String(t.transaction_date).slice(0, 10);
+    return d > max ? d : max;
+  }, "");
+  const daysSince =
+    lastDate && transactionDate
+      ? Math.floor(
+          (new Date(transactionDate).getTime() - new Date(lastDate).getTime()) / 86400000
+        )
+      : null;
+  const overspending = companyStats.some((c) => c.charges > 0 && c.charges > c.sales);
+
 
   async function saveTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -428,6 +504,113 @@ export default function DashboardPage() {
               </div>
             )}
 
+            {isCompany ? (
+              <div className="space-y-5">
+                {transactionDate && (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm ${
+                      currentTransactions.length === 0 || todayCount === 0
+                        ? "border-amber-200 bg-amber-50 text-amber-900"
+                        : "border-green-200 bg-green-50 text-green-900"
+                    }`}
+                  >
+                    <p className="min-w-0 flex-1 leading-relaxed">
+                      {currentTransactions.length === 0
+                        ? "Aucune opération enregistrée pour le moment. Commencez par enregistrer votre première vente ou charge."
+                        : todayCount === 0
+                          ? `Rien n'est enregistré aujourd'hui. Dernière opération : il y a ${daysSince ?? 0} jour(s). Notez vos ventes et charges chaque jour pour garder le contrôle.`
+                          : `✓ ${todayCount} opération(s) enregistrée(s) aujourd'hui. Continuez ainsi.`}
+                    </p>
+                    {(currentTransactions.length === 0 || todayCount === 0) && (
+                      <a href="#nouvelle-operation" className="rounded-xl bg-[#0B3D2E] px-4 py-2 text-xs font-semibold text-white">
+                        Enregistrer maintenant
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {overspending && (
+                  <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                    Attention : ce mois-ci, vos charges dépassent vos ventes dans au moins une devise.
+                  </div>
+                )}
+
+                {companyStats.map((c) => {
+                  const salesTrend = trend(c.sales, c.prevSales);
+                  const chargesTrend = trend(c.charges, c.prevCharges);
+                  return (
+                    <article key={c.currency} className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0B3D2E] px-6 py-5 text-white">
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-widest text-white/60">
+                            Trésorerie · {c.currency}
+                          </p>
+                          <p className="mt-1 text-3xl font-bold">
+                            {c.treasury < 0 ? "− " : ""}{money(c.treasury, c.currency)}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-xs text-white/60">{"Aujourd'hui"}</p>
+                          <p className="mt-1 text-sm font-semibold">
+                            + {money(c.todaySales, c.currency)} · − {money(c.todayCharges, c.currency)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-4 p-6 sm:grid-cols-3">
+                        <div className="rounded-xl bg-[#EAF5EF] p-4">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-[#16835B]">Ventes du mois</p>
+                          <p className="mt-2 text-xl font-bold text-[#16835B]">{money(c.sales, c.currency)}</p>
+                          {salesTrend && (
+                            <p className={`mt-1 text-xs ${salesTrend.up ? "text-[#16835B]" : "text-[#C45B50]"}`}>{salesTrend.text}</p>
+                          )}
+                        </div>
+                        <div className="rounded-xl bg-[#FBF0EF] p-4">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-[#C45B50]">Charges du mois</p>
+                          <p className="mt-2 text-xl font-bold text-[#C45B50]">{money(c.charges, c.currency)}</p>
+                          {chargesTrend && (
+                            <p className={`mt-1 text-xs ${chargesTrend.up ? "text-[#C45B50]" : "text-[#16835B]"}`}>{chargesTrend.text}</p>
+                          )}
+                        </div>
+                        <div className={`rounded-xl p-4 ${c.profit >= 0 ? "bg-[#F5F7F5]" : "bg-[#FBF0EF]"}`}>
+                          <p className="text-xs font-semibold uppercase tracking-wide text-[#173D30]">Bénéfice du mois</p>
+                          <p className={`mt-2 text-xl font-bold ${c.profit >= 0 ? "text-[#173D30]" : "text-[#C45B50]"}`}>
+                            {c.profit < 0 ? "− " : ""}{money(c.profit, c.currency)}
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {c.margin === null ? "Marge : pas encore de ventes" : `Marge : ${c.margin} %`}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="border-t border-gray-100 p-6">
+                        <p className="text-sm font-semibold text-[#173D30]">Où va l'argent ce mois-ci</p>
+                        {c.topCats.length === 0 ? (
+                          <p className="mt-3 text-xs text-gray-500">Aucune charge enregistrée ce mois-ci.</p>
+                        ) : (
+                          <div className="mt-4 space-y-3">
+                            {c.topCats.map(([label, value]) => {
+                              const share = c.charges > 0 ? Math.round((value / c.charges) * 100) : 0;
+                              return (
+                                <div key={label}>
+                                  <div className="flex items-center justify-between gap-3 text-xs">
+                                    <span className="min-w-0 truncate font-medium text-gray-700">{label}</span>
+                                    <span className="shrink-0 text-gray-500">{money(value, c.currency)} · {share} %</span>
+                                  </div>
+                                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-gray-100">
+                                    <div className="h-full rounded-full bg-[#F5A000]" style={{ width: `${share}%` }} />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
             <div className="grid gap-5 lg:grid-cols-2">
               {stats.map((stat) => (
                 <article
@@ -470,8 +653,9 @@ export default function DashboardPage() {
                 </article>
               ))}
             </div>
+            )}
 
-            <section className="mt-8 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+            <section id="nouvelle-operation" className="mt-8 scroll-mt-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
               <div className="mb-6">
                 <h3 className="font-semibold text-[#173D30]">Nouvelle opération</h3>
                 <p className="mt-1 text-xs text-gray-500">
