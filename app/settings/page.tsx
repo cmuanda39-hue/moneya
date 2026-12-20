@@ -74,6 +74,15 @@ const assistantSuggestions = [
   "Comment sortir d'une dette ?",
 ];
 
+function errMsg(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (err && typeof err === "object" && "message" in err) {
+    const m = String((err as { message?: unknown }).message || "");
+    if (m) return m;
+  }
+  return fallback;
+}
+
 const helpQuestions: [string, string][] = [
   ["Comment enregistrer une entrée ou une sortie ?", "Sur le tableau de bord, choisissez Entrée ou Sortie, sélectionnez le compte, indiquez le montant et une courte description, puis enregistrez. L'opération apparaît tout de suite dans l'Historique."],
   ["Comment retrouver une ancienne opération ?", "Ouvrez Historique. Tapez un mot dans la recherche, ou filtrez par type (entrées, dépenses) et par devise."],
@@ -258,9 +267,7 @@ export default function SettingsPage() {
       }
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de charger les paramètres."
+        errMsg(err, "Impossible de charger les paramètres.")
       );
     } finally {
       setLoading(false);
@@ -306,7 +313,7 @@ export default function SettingsPage() {
       setChat([...next, { role: "assistant", content: result.answer }]);
     } catch (err) {
       setChatError(
-        err instanceof Error ? err.message : "L'assistant est indisponible pour le moment."
+        errMsg(err, "L'assistant est indisponible pour le moment.")
       );
     } finally {
       setChatBusy(false);
@@ -338,24 +345,30 @@ export default function SettingsPage() {
 
       const fullName =
         `${profile.nom} ${profile.postnom} ${profile.prenom}`.trim();
-      const { error: updateError } = await supabase
+      const { data: updated, error: updateError } = await supabase
         .from("profiles")
         .update({
           nom: profile.nom,
           postnom: profile.postnom,
           prenom: profile.prenom,
-          sexe: profile.sexe,
-          metier: profile.metier,
+          sexe: profile.sexe || null,
+          metier: profile.metier || null,
           date_naissance: profile.date_naissance || null,
           full_name: fullName,
         })
-        .eq("user_id", authData.user.id);
+        .eq("user_id", authData.user.id)
+        .select("user_id");
       if (updateError) throw updateError;
+      if (!updated || updated.length === 0) {
+        throw new Error(
+          "Aucune ligne de profil n'a été modifiée (autorisation manquante ou profil introuvable)."
+        );
+      }
       setProfile((current) => ({ ...current, full_name: fullName }));
       showSuccess("Vos informations ont été enregistrées.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Erreur lors de l'enregistrement."
+        errMsg(err, "Erreur lors de l'enregistrement.")
       );
     } finally {
       setSaving(false);
@@ -382,7 +395,7 @@ export default function SettingsPage() {
       showSuccess("Vos préférences ont été enregistrées.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible d'enregistrer vos préférences."
+        errMsg(err, "Impossible d'enregistrer vos préférences.")
       );
     } finally {
       setSaving(false);
@@ -412,9 +425,7 @@ export default function SettingsPage() {
       showSuccess("Votre mot de passe a été modifié.");
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de changer le mot de passe."
+        errMsg(err, "Impossible de changer le mot de passe.")
       );
     } finally {
       setSaving(false);
@@ -437,7 +448,7 @@ export default function SettingsPage() {
       showSuccess("L'espace a été créé avec ses comptes financiers de base.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible de créer cet espace."
+        errMsg(err, "Impossible de créer cet espace.")
       );
     } finally {
       setSaving(false);
@@ -460,7 +471,7 @@ export default function SettingsPage() {
       showSuccess("Le nom de l'espace a été modifié.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible de modifier cet espace."
+        errMsg(err, "Impossible de modifier cet espace.")
       );
     } finally {
       setSaving(false);
@@ -500,7 +511,7 @@ export default function SettingsPage() {
       showSuccess("Le compte financier a été ajouté.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible d'ajouter ce compte."
+        errMsg(err, "Impossible d'ajouter ce compte.")
       );
     } finally {
       setSaving(false);
@@ -528,7 +539,7 @@ export default function SettingsPage() {
       showSuccess("Le compte financier a été supprimé.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible de supprimer ce compte."
+        errMsg(err, "Impossible de supprimer ce compte.")
       );
     } finally {
       setSaving(false);
@@ -559,7 +570,7 @@ export default function SettingsPage() {
       showSuccess("Le rappel a été enregistré.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible d'enregistrer le rappel."
+        errMsg(err, "Impossible d'enregistrer le rappel.")
       );
     } finally {
       setSaving(false);
@@ -580,7 +591,7 @@ export default function SettingsPage() {
       showSuccess("Le rappel a été mis à jour.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible de modifier ce rappel."
+        errMsg(err, "Impossible de modifier ce rappel.")
       );
     } finally {
       setSaving(false);
@@ -602,7 +613,7 @@ export default function SettingsPage() {
       showSuccess("Le rappel a été supprimé.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible de supprimer ce rappel."
+        errMsg(err, "Impossible de supprimer ce rappel.")
       );
     } finally {
       setSaving(false);
