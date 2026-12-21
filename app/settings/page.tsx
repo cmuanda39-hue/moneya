@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import MoneyaLayout from "../../components/MoneyaLayout";
 import { supabase } from "../../lib/supabase/client";
+import { getLocalDashboard, createLocalWorkspace, renameLocalWorkspace, createLocalAccount } from "../../lib/offline/store";
+import { syncPendingTransactions } from "../../lib/offline/sync";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -83,6 +85,15 @@ function errMsg(err: unknown, fallback: string): string {
   return fallback;
 }
 
+function localId() {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+        const random = Math.floor(Math.random() * 16);
+        return (char === "x" ? random : (random & 0x3) | 0x8).toString(16);
+      });
+}
+
 const helpQuestions: [string, string][] = [
   ["Comment enregistrer une entrée ou une sortie ?", "Sur le tableau de bord, choisissez Entrée ou Sortie, sélectionnez le compte, indiquez le montant et une courte description, puis enregistrez. L'opération apparaît tout de suite dans l'Historique."],
   ["Comment retrouver une ancienne opération ?", "Ouvrez Historique. Tapez un mot dans la recherche, ou filtrez par type (entrées, dépenses) et par devise."],
@@ -139,6 +150,7 @@ export default function SettingsPage() {
   const [reminderTime, setReminderTime] = useState("08:00");
   const [repeatDays, setRepeatDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [loading, setLoading] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -154,12 +166,66 @@ export default function SettingsPage() {
     [workspaces, accountWorkspace]
   );
 
+  const settingsCachePrefix = "moneya-settings-cache:";
+  const settingsUserKey = "moneya-settings-user";
+
+  function applyCachedSettings(userId: string): boolean {
+    try {
+      const raw = window.localStorage.getItem(`${settingsCachePrefix}${userId}`);
+      if (!raw) return false;
+      const cached = JSON.parse(raw) as {
+        profile?: Profile;
+        email?: string;
+        preferences?: Preferences;
+        workspaces?: Workspace[];
+        accounts?: FinancialAccount[];
+        reminders?: Reminder[];
+      };
+      if (!cached.profile) return false;
+      setProfile(cached.profile);
+      setEmail(cached.email || "");
+      setPreferences(cached.preferences || defaultPreferences);
+      setWorkspaces(cached.workspaces || []);
+      setAccounts(cached.accounts || []);
+      setReminders(cached.reminders || []);
+      setAccountWorkspace((current) =>
+        current && (cached.workspaces || []).some((item) => item.id === current)
+          ? current
+          : cached.workspaces?.[0]?.id || ""
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function loadSettings() {
     setLoading(true);
     setError("");
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
+      // Hors connexion : ne pas appeler Supabase. Réutiliser la dernière copie
+      // enregistrée après une authentification réussie sur cet appareil.
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const cachedUserId = window.localStorage.getItem(settingsUserKey);
+        if (cachedUserId && applyCachedSettings(cachedUserId)) {
+          const local = await getLocalDashboard(cachedUserId);
+          if (local.workspaces.length) {
+            setWorkspaces(local.workspaces.map((item) => ({ ...item, role: "owner" })) as Workspace[]);
+            setAccounts(local.accounts.map((item) => ({
+              ...item, account_kind: item.account_kind || "cash",
+              currency: item.currency as FinancialAccount["currency"],
+              description: item.description || null,
+            })) as FinancialAccount[]);
+            setAccountWorkspace((current) => current && local.workspaces.some((item) => item.id === current)
+              ? current : local.workspaces[0]?.id || "");
+          }
+          setMessage("Mode hors connexion : paramètres consultés depuis cet appareil.");
+          return;
+        }
+        throw new Error("Aucun paramètre enregistré sur cet appareil. Connectez-vous à Internet pour effectuer le premier chargement.");
+      }
+
+      const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
       if (!authData.user) {
         window.location.href = "/login";
@@ -168,34 +234,20 @@ export default function SettingsPage() {
 
       const userId = authData.user.id;
       setEmail(authData.user.email || "");
+      window.localStorage.setItem(settingsUserKey, userId);
 
       const [profileResult, preferenceResult, reminderResult, membershipResult] =
         await Promise.all([
-          supabase
-            .from("profiles")
-            .select(
-              "nom, postnom, prenom, sexe, metier, date_naissance, full_name, account_type"
-            )
-            .eq("user_id", userId)
-            .single(),
-          supabase
-            .from("user_preferences")
-            .select(
-              "preferred_currency, language, weekly_report_enabled, reminders_enabled"
-            )
-            .eq("user_id", userId)
-            .maybeSingle(),
-          supabase
-            .from("user_reminders")
-            .select(
-              "id, title, details, reminder_time, repeat_days, enabled"
-            )
-            .eq("user_id", userId)
-            .order("created_at", { ascending: false }),
-          supabase
-            .from("workspace_members")
-            .select("workspace_id, role")
-            .eq("user_id", userId),
+          supabase.from("profiles").select(
+            "nom, postnom, prenom, sexe, metier, date_naissance, full_name, account_type"
+          ).eq("user_id", userId).single(),
+          supabase.from("user_preferences").select(
+            "preferred_currency, language, weekly_report_enabled, reminders_enabled"
+          ).eq("user_id", userId).maybeSingle(),
+          supabase.from("user_reminders").select(
+            "id, title, details, reminder_time, repeat_days, enabled"
+          ).eq("user_id", userId).order("created_at", { ascending: false }),
+          supabase.from("workspace_members").select("workspace_id, role").eq("user_id", userId),
         ]);
 
       if (profileResult.error) throw profileResult.error;
@@ -204,78 +256,98 @@ export default function SettingsPage() {
       if (membershipResult.error) throw membershipResult.error;
 
       const p = profileResult.data;
-      setProfile({
-        nom: p.nom || "",
-        postnom: p.postnom || "",
-        prenom: p.prenom || "",
-        sexe: p.sexe || "",
-        metier: p.metier || "",
-        date_naissance: p.date_naissance || "",
-        full_name: p.full_name || "",
-        account_type: p.account_type || "",
-      });
-
-      if (preferenceResult.data) {
-        setPreferences({
-          preferred_currency: preferenceResult.data.preferred_currency,
-          language: preferenceResult.data.language,
-          weekly_report_enabled: preferenceResult.data.weekly_report_enabled,
-          reminders_enabled: preferenceResult.data.reminders_enabled,
-        });
-      } else {
-        setPreferences(defaultPreferences);
-      }
-
-      setReminders((reminderResult.data || []) as Reminder[]);
-
+      const nextProfile: Profile = {
+        nom: p.nom || "", postnom: p.postnom || "", prenom: p.prenom || "",
+        sexe: p.sexe || "", metier: p.metier || "", date_naissance: p.date_naissance || "",
+        full_name: p.full_name || "", account_type: p.account_type || "",
+      };
+      const nextPreferences: Preferences = preferenceResult.data
+        ? {
+            preferred_currency: preferenceResult.data.preferred_currency,
+            language: preferenceResult.data.language,
+            weekly_report_enabled: preferenceResult.data.weekly_report_enabled,
+            reminders_enabled: preferenceResult.data.reminders_enabled,
+          }
+        : defaultPreferences;
+      const nextReminders = (reminderResult.data || []) as Reminder[];
       const memberships = membershipResult.data || [];
       const workspaceIds = memberships.map((item) => item.workspace_id);
+      let nextWorkspaces: Workspace[] = [];
+      let nextAccounts: FinancialAccount[] = [];
+
       if (workspaceIds.length) {
         const { data: workspaceData, error: workspaceError } = await supabase
-          .from("workspaces")
-          .select("id, name, kind")
-          .in("id", workspaceIds)
+          .from("workspaces").select("id, name, kind").in("id", workspaceIds)
           .order("created_at", { ascending: true });
         if (workspaceError) throw workspaceError;
-
-        const mappedWorkspaces = (workspaceData || []).map((workspace) => ({
+        nextWorkspaces = (workspaceData || []).map((workspace) => ({
           ...workspace,
-          role:
-            memberships.find((item) => item.workspace_id === workspace.id)
-              ?.role || "viewer",
+          role: memberships.find((item) => item.workspace_id === workspace.id)?.role || "viewer",
         })) as Workspace[];
-        setWorkspaces(mappedWorkspaces);
-
         const { data: accountData, error: accountError } = await supabase
-          .from("financial_accounts")
-          .select(
+          .from("financial_accounts").select(
             "id, workspace_id, name, account_kind, currency, initial_balance, description"
-          )
-          .in("workspace_id", workspaceIds)
-          .order("created_at", { ascending: true });
+          ).in("workspace_id", workspaceIds).order("created_at", { ascending: true });
         if (accountError) throw accountError;
-        setAccounts((accountData || []) as FinancialAccount[]);
-        setAccountWorkspace((current) =>
-          current && workspaceIds.includes(current)
-            ? current
-            : mappedWorkspaces[0]?.id || ""
-        );
-      } else {
-        setWorkspaces([]);
-        setAccounts([]);
-        setAccountWorkspace("");
+        nextAccounts = (accountData || []) as FinancialAccount[];
       }
-    } catch (err) {
-      setError(
-        errMsg(err, "Impossible de charger les paramètres.")
+
+      setProfile(nextProfile);
+      setPreferences(nextPreferences);
+      setReminders(nextReminders);
+      setWorkspaces(nextWorkspaces);
+      setAccounts(nextAccounts);
+      setAccountWorkspace((current) =>
+        current && workspaceIds.includes(current) ? current : nextWorkspaces[0]?.id || ""
       );
+
+      // Copie locale utilisée uniquement sur cet appareil lors des coupures réseau.
+      window.localStorage.setItem(`${settingsCachePrefix}${userId}`, JSON.stringify({
+        profile: nextProfile, email: authData.user.email || "", preferences: nextPreferences,
+        workspaces: nextWorkspaces, accounts: nextAccounts, reminders: nextReminders,
+      }));
+    } catch (err) {
+      const cachedUserId = window.localStorage.getItem(settingsUserKey);
+      if (cachedUserId && applyCachedSettings(cachedUserId)) {
+        try {
+          const local = await getLocalDashboard(cachedUserId);
+          if (local.workspaces.length) {
+            setWorkspaces(local.workspaces.map((item) => ({ ...item, role: "owner" })) as Workspace[]);
+            setAccounts(local.accounts.map((item) => ({
+              ...item, account_kind: item.account_kind || "cash",
+              currency: item.currency as FinancialAccount["currency"],
+              description: item.description || null,
+            })) as FinancialAccount[]);
+          }
+        } catch { /* La copie des paramètres reste consultable. */ }
+        setMessage("Connexion indisponible : dernière copie des paramètres chargée depuis cet appareil.");
+      } else {
+        setError(errMsg(err, "Impossible de charger les paramètres."));
+      }
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
+    setIsOnline(typeof navigator === "undefined" ? true : navigator.onLine);
+    const handleOnline = () => {
+      setIsOnline(true);
+      const cachedUserId = window.localStorage.getItem(settingsUserKey);
+      if (cachedUserId) {
+        void syncPendingTransactions(cachedUserId)
+          .then(() => loadSettings())
+          .catch(() => undefined);
+      }
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
     void loadSettings();
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
   }, []);
 
   useEffect(() => {
@@ -434,22 +506,51 @@ export default function SettingsPage() {
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const cleanName = workspaceName.trim();
+    if (!cleanName || cleanName.length > 100) {
+      setError("Le nom de l'espace doit contenir entre 1 et 100 caractères.");
+      return;
+    }
+    if (workspaceKind === "personal" && workspaces.some((item) => item.kind === "personal")) {
+      setError("Un espace personnel existe déjà pour ce compte.");
+      return;
+    }
     setSaving(true);
     setError("");
     setMessage("");
     try {
-      const { error: createError } = await supabase.rpc(
-        "create_moneya_workspace",
-        { p_name: workspaceName, p_kind: workspaceKind }
-      );
-      if (createError) throw createError;
+      let ownerId = window.localStorage.getItem(settingsUserKey) || "";
+      if (isOnline) {
+        const { data, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!data.user) throw new Error("Session expirée. Reconnectez-vous.");
+        ownerId = data.user.id;
+      }
+      if (!ownerId) throw new Error("Connectez-vous à Internet une première fois pour initialiser ce compte.");
+      const created = await createLocalWorkspace(ownerId, {
+        id: localId(), name: cleanName, kind: workspaceKind, sector: null,
+      });
+      setWorkspaces((previous) => [...previous, { ...created.workspace, role: "owner" }]);
+      setAccounts((previous) => [...previous, ...created.accounts.map((item) => ({
+        ...item, account_kind: item.account_kind || "cash",
+        currency: item.currency as FinancialAccount["currency"],
+        description: item.description || null,
+      })) as FinancialAccount[]]);
+      setAccountWorkspace(created.workspace.id);
       setWorkspaceName("");
-      await loadSettings();
-      showSuccess("L'espace a été créé avec ses comptes financiers de base.");
+      if (isOnline) {
+        try {
+          await syncPendingTransactions(ownerId);
+          await loadSettings();
+          showSuccess("L'espace a été créé et synchronisé.");
+        } catch {
+          showSuccess("Espace enregistré sur cet appareil. Synchronisation en attente.");
+        }
+      } else {
+        showSuccess("Espace enregistré sur cet appareil. Synchronisation au retour d'Internet.");
+      }
     } catch (err) {
-      setError(
-        errMsg(err, "Impossible de créer cet espace.")
-      );
+      setError(errMsg(err, "Impossible de créer cet espace."));
     } finally {
       setSaving(false);
     }
@@ -462,17 +563,25 @@ export default function SettingsPage() {
     setError("");
     setMessage("");
     try {
-      const { error: updateError } = await supabase
-        .from("workspaces")
-        .update({ name: newName.trim() })
-        .eq("id", workspace.id);
-      if (updateError) throw updateError;
-      await loadSettings();
-      showSuccess("Le nom de l'espace a été modifié.");
+      const ownerId = window.localStorage.getItem(settingsUserKey) || "";
+      if (!ownerId) throw new Error("Identifiant du compte introuvable sur cet appareil.");
+      const updated = await renameLocalWorkspace(ownerId, workspace.id, newName.trim());
+      setWorkspaces((previous) => previous.map((item) =>
+        item.id === workspace.id ? { ...item, name: updated.name } : item
+      ));
+      if (isOnline) {
+        try {
+          await syncPendingTransactions(ownerId);
+          await loadSettings();
+          showSuccess("Le nom de l'espace a été modifié.");
+        } catch {
+          showSuccess("Modification enregistrée. Synchronisation en attente.");
+        }
+      } else {
+        showSuccess("Modification enregistrée sur cet appareil.");
+      }
     } catch (err) {
-      setError(
-        errMsg(err, "Impossible de modifier cet espace.")
-      );
+      setError(errMsg(err, "Impossible de modifier cet espace."));
     } finally {
       setSaving(false);
     }
@@ -489,30 +598,44 @@ export default function SettingsPage() {
       setError("Le solde initial doit être un nombre positif ou nul.");
       return;
     }
+    if (!accountName.trim()) {
+      setError("Indiquez le nom du compte.");
+      return;
+    }
     setSaving(true);
     setError("");
     setMessage("");
     try {
-      const { error: createError } = await supabase
-        .from("financial_accounts")
-        .insert({
-          workspace_id: accountWorkspace,
-          name: accountName.trim(),
-          account_kind: accountKind,
-          currency: accountCurrency,
-          initial_balance: balance,
-          description: accountDescription.trim() || null,
-        });
-      if (createError) throw createError;
+      let ownerId = window.localStorage.getItem(settingsUserKey) || "";
+      if (isOnline) {
+        const { data, error: authError } = await supabase.auth.getUser();
+        if (authError) throw authError;
+        if (!data.user) throw new Error("Session expirée. Reconnectez-vous.");
+        ownerId = data.user.id;
+      }
+      if (!ownerId) throw new Error("Connectez-vous à Internet une première fois pour initialiser ce compte.");
+      const account = await createLocalAccount(ownerId, {
+        id: localId(), workspace_id: accountWorkspace, name: accountName.trim(),
+        account_kind: accountKind, currency: accountCurrency,
+        initial_balance: balance, description: accountDescription.trim() || null,
+      });
+      setAccounts((previous) => [...previous, account as FinancialAccount]);
       setAccountName("");
       setAccountBalance("0");
       setAccountDescription("");
-      await loadSettings();
-      showSuccess("Le compte financier a été ajouté.");
+      if (isOnline) {
+        try {
+          await syncPendingTransactions(ownerId);
+          await loadSettings();
+          showSuccess("Le compte financier a été ajouté et synchronisé.");
+        } catch {
+          showSuccess("Compte enregistré sur cet appareil. Synchronisation en attente.");
+        }
+      } else {
+        showSuccess("Compte enregistré sur cet appareil. Synchronisation au retour d'Internet.");
+      }
     } catch (err) {
-      setError(
-        errMsg(err, "Impossible d'ajouter ce compte.")
-      );
+      setError(errMsg(err, "Impossible d'ajouter ce compte."));
     } finally {
       setSaving(false);
     }
@@ -651,6 +774,11 @@ export default function SettingsPage() {
       active="settings"
     >
       <div className="mx-auto max-w-5xl space-y-6">
+        {!isOnline && (
+          <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            Mode hors connexion : vos paramètres affichés proviennent de la dernière copie enregistrée sur cet appareil. La consultation est disponible ; les modifications du profil, des comptes, des espaces et des rappels nécessitent actuellement une connexion Internet.
+          </div>
+        )}
         {loading ? (
           <div className="rounded-2xl border border-gray-100 bg-white p-12 text-center shadow-sm">
             <p className="text-sm text-gray-500">Chargement des paramètres...</p>
@@ -756,7 +884,7 @@ export default function SettingsPage() {
                 <label className="block text-sm font-medium">Confirmer le mot de passe
                   <input type="password" autoComplete="new-password" required minLength={8} className={fieldClass} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Répétez le mot de passe" />
                 </label>
-                <button type="submit" disabled={saving} className={secondaryButtonClass}>{saving ? "Modification..." : "Modifier le mot de passe"}</button>
+                <button type="submit" disabled={saving || !isOnline} className={secondaryButtonClass}>{saving ? "Modification..." : "Modifier le mot de passe"}</button>
               </form>
             </section>
             )}
@@ -806,7 +934,7 @@ export default function SettingsPage() {
                       <p className="text-xs text-gray-500">{accountKindLabel[account.account_kind]} · {account.currency} · Solde initial : {Number(account.initial_balance).toLocaleString("fr-FR")}</p>
                       <p className="text-xs text-gray-400">{workspaces.find((item) => item.id === account.workspace_id)?.name || "Espace"}</p>
                     </div>
-                    <button type="button" disabled={saving} onClick={() => void deleteAccount(account)} className="rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">Supprimer</button>
+                    <button type="button" disabled={saving || !isOnline} onClick={() => void deleteAccount(account)} className="rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">Supprimer</button>
                   </div>
                 )) : <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">Aucun compte financier disponible.</p>}
               </div>
@@ -853,8 +981,8 @@ export default function SettingsPage() {
                       <p className="text-xs text-gray-400">{reminder.enabled ? "Activé" : "Désactivé"}</p>
                     </div>
                     <div className="flex gap-2">
-                      <button type="button" disabled={saving} onClick={() => void toggleReminder(reminder)} className={secondaryButtonClass}>{reminder.enabled ? "Désactiver" : "Activer"}</button>
-                      <button type="button" disabled={saving} onClick={() => void deleteReminder(reminder)} className="rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">Supprimer</button>
+                      <button type="button" disabled={saving || !isOnline} onClick={() => void toggleReminder(reminder)} className={secondaryButtonClass}>{reminder.enabled ? "Désactiver" : "Activer"}</button>
+                      <button type="button" disabled={saving || !isOnline} onClick={() => void deleteReminder(reminder)} className="rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">Supprimer</button>
                     </div>
                   </div>
                 )) : <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">Aucun rappel enregistré.</p>}
@@ -920,7 +1048,7 @@ export default function SettingsPage() {
                   <p className="mt-1 text-sm text-gray-500">Posez vos questions sur votre argent. L'assistant vous répond en français simple.</p>
                 </div>
                 {chat.length > 0 && (
-                  <button type="button" disabled={chatBusy} onClick={() => { setChat([]); setChatError(""); }} className="rounded-xl border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50">
+                  <button type="button" disabled={chatBusy || !isOnline} onClick={() => { setChat([]); setChatError(""); }} className="rounded-xl border border-gray-200 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50">
                     Nouvelle conversation
                   </button>
                 )}
@@ -952,11 +1080,11 @@ export default function SettingsPage() {
               )}
 
               <div className="mt-4 flex flex-wrap gap-2">
-                <button type="button" disabled={chatBusy} onClick={() => void sendChat(undefined, "analyse")} className="rounded-full bg-[#0B3D2E] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#145640] disabled:opacity-50">
+                <button type="button" disabled={chatBusy || !isOnline} onClick={() => void sendChat(undefined, "analyse")} className="rounded-full bg-[#0B3D2E] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#145640] disabled:opacity-50">
                   Analyser mes 30 derniers jours
                 </button>
                 {chat.length === 0 && assistantSuggestions.map((item) => (
-                  <button key={item} type="button" disabled={chatBusy} onClick={() => void sendChat(item)} className="rounded-full border border-gray-200 px-3 py-1.5 text-xs font-medium text-[#0B3D2E] transition hover:bg-[#F0F5F1] disabled:opacity-50">
+                  <button key={item} type="button" disabled={chatBusy || !isOnline} onClick={() => void sendChat(item)} className="rounded-full border border-gray-200 px-3 py-1.5 text-xs font-medium text-[#0B3D2E] transition hover:bg-[#F0F5F1] disabled:opacity-50">
                     {item}
                   </button>
                 ))}
@@ -978,7 +1106,7 @@ export default function SettingsPage() {
                 />
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs text-gray-400">{chatInput.length}/500</span>
-                  <button type="submit" disabled={chatBusy} className={buttonClass}>Envoyer</button>
+                  <button type="submit" disabled={chatBusy || !isOnline} className={buttonClass}>Envoyer</button>
                 </div>
               </form>
 
@@ -1011,7 +1139,7 @@ export default function SettingsPage() {
               <p className="mt-2 text-sm text-gray-500">Type de compte : <span className="font-semibold text-[#24372F]">{profile.account_type || "Non renseigné"}</span></p>
               <p className="mt-1 text-sm text-gray-500">Adresse e-mail : <span className="font-semibold text-[#24372F]">{email}</span></p>
               <div className="mt-6 border-t border-gray-100 pt-5">
-                <button type="button" onClick={() => void logout()} className="rounded-xl border border-red-200 px-6 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50">Se déconnecter</button>
+                <button type="button" onClick={() => void logout()} disabled={!isOnline} className="rounded-xl border border-red-200 px-6 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50">Se déconnecter</button>
               </div>
             </section>
             )}

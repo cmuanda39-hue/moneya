@@ -4,6 +4,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import MoneyaLayout from "../../components/MoneyaLayout";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase/client";
+import {
+  addLocalSavingsGoal,
+  addLocalSavingsMovement,
+  getLocalSavings,
+  saveSavingsSnapshot,
+} from "../../lib/offline/store";
+import { syncPendingTransactions } from "../../lib/offline/sync";
 
 type Workspace = { id: string; name: string };
 
@@ -47,164 +54,228 @@ export default function SavingsPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [userId, setUserId] = useState("");
+  const [online, setOnline] = useState(true);
+
+  function makeId() {
+    return typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
 
   async function loadData() {
     setError("");
-
-    const { data: auth } = await supabase.auth.getUser();
-
-    if (!auth.user) {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const currentUserId = sessionData.session?.user?.id;
+    if (!currentUserId) {
       router.replace("/login");
       return;
     }
+    setUserId(currentUserId);
 
-    const { data: memberships, error: memberError } = await supabase
-      .from("workspace_members")
-      .select("workspace_id")
-      .eq("user_id", auth.user.id);
+    if (typeof navigator !== "undefined") setOnline(navigator.onLine);
 
-    if (memberError) throw memberError;
+    if (typeof navigator !== "undefined" && navigator.onLine) {
+      try {
+        const { data: memberships, error: memberError } = await supabase
+          .from("workspace_members")
+          .select("workspace_id")
+          .eq("user_id", currentUserId);
+        if (memberError) throw memberError;
+        const ids = [...new Set((memberships || []).map((m) => m.workspace_id))];
 
-    const ids = [...new Set((memberships || []).map((m) => m.workspace_id))];
+        if (!ids.length) {
+          setWorkspaces([]);
+          setGoals([]);
+          setMovements([]);
+          setLoading(false);
+          return;
+        }
 
-    if (!ids.length) {
-      setWorkspaces([]);
-      setGoals([]);
-      setMovements([]);
+        const [{ data: spaces, error: spacesError }, { data: saved, error: savedError }] =
+          await Promise.all([
+            supabase.from("workspaces").select("id, name").in("id", ids),
+            supabase.from("savings_goals").select("*").in("workspace_id", ids)
+              .order("created_at", { ascending: false }),
+          ]);
+        if (spacesError) throw spacesError;
+        if (savedError) throw savedError;
+
+        const loadedGoals = ((saved || []) as Goal[]).map((goal) => ({
+          ...goal,
+          saved_amount: Number(goal.saved_amount || 0),
+          created_at: (goal as Goal & { created_at?: string }).created_at || new Date().toISOString(),
+        }));
+        const goalIds = loadedGoals.map((goal) => goal.id);
+        let loadedMovements: Movement[] = [];
+        if (goalIds.length) {
+          const { data, error: movementError } = await supabase
+            .from("savings_movements")
+            .select("id, goal_id, movement_type, amount, created_at")
+            .in("goal_id", goalIds).order("created_at", { ascending: false });
+          if (movementError) throw movementError;
+          loadedMovements = (data || []) as Movement[];
+        }
+
+        setWorkspaces(spaces || []);
+        setGoals(loadedGoals);
+        setMovements(loadedMovements);
+        setWorkspaceId((current) => current || spaces?.[0]?.id || "");
+        await saveSavingsSnapshot(
+          currentUserId,
+          loadedGoals as (Goal & { created_at: string })[],
+          loadedMovements
+        );
+        setLoading(false);
+        return;
+      } catch (onlineError) {
+        // Si le réseau ou Supabase échoue, utiliser le dernier instantané local.
+        console.warn("Chargement Épargne en ligne impossible, lecture locale.", onlineError);
+      }
+    }
+
+    try {
+      const local = await getLocalSavings(currentUserId);
+      const localGoals = local.goals.map((goal) => ({
+        id: goal.id,
+        workspace_id: goal.workspace_id,
+        name: goal.name,
+        target_amount: goal.target_amount,
+        saved_amount: goal.saved_amount,
+        currency: goal.currency,
+        target_date: goal.target_date,
+      }));
+      const localMovements = local.movements.map((movement) => ({
+        id: movement.id,
+        goal_id: movement.goal_id,
+        movement_type: movement.movement_type,
+        amount: movement.amount,
+        created_at: movement.created_at,
+      })) as Movement[];
+      setWorkspaces(local.workspaces);
+      setGoals(localGoals);
+      setMovements(localMovements);
+      setWorkspaceId((current) => current || local.workspaces[0]?.id || "");
+      if (!local.workspaces.length && !local.goals.length) {
+        setError("Aucune donnée d'épargne n'est encore enregistrée sur cet appareil. Connectez-vous à Internet une première fois.");
+      }
+    } catch (localError) {
+      setError(localError instanceof Error ? localError.message : "Impossible de lire les données locales.");
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const [{ data: spaces, error: spacesError }, { data: saved, error: savedError }] =
-      await Promise.all([
-        supabase.from("workspaces").select("id, name").in("id", ids),
-        supabase
-          .from("savings_goals")
-          .select("*")
-          .in("workspace_id", ids)
-          .order("created_at", { ascending: false }),
-      ]);
-
-    if (spacesError) throw spacesError;
-    if (savedError) throw savedError;
-
-    const loadedGoals = (saved || []) as Goal[];
-    const goalIds = loadedGoals.map((goal) => goal.id);
-
-    let loadedMovements: Movement[] = [];
-
-    if (goalIds.length) {
-      const { data, error: movementError } = await supabase
-        .from("savings_movements")
-        .select("id, goal_id, movement_type, amount, created_at")
-        .in("goal_id", goalIds)
-        .order("created_at", { ascending: false });
-
-      if (movementError) throw movementError;
-      loadedMovements = (data || []) as Movement[];
-    }
-
-    setWorkspaces(spaces || []);
-    setGoals(loadedGoals);
-    setMovements(loadedMovements);
-    setWorkspaceId((current) => current || spaces?.[0]?.id || "");
-    setLoading(false);
   }
 
   useEffect(() => {
-    loadData().catch((e) => {
+    void loadData().catch((e) => {
       setError(e.message || "Impossible de charger les données.");
       setLoading(false);
     });
+
+    const handleOnline = async () => {
+      setOnline(true);
+      try {
+        const { data } = await supabase.auth.getSession();
+        const id = data.session?.user?.id;
+        if (id) await syncPendingTransactions(id);
+      } catch (e) {
+        console.warn("Synchronisation Épargne en attente.", e);
+      }
+      await loadData();
+    };
+    const handleOffline = () => setOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
   }, []);
 
   async function createGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
     setError("");
-
     if (!workspaceId || !name.trim() || Number(target) <= 0) {
       setError("Complétez le nom, l'espace et le montant cible.");
       return;
     }
-
     setBusy(true);
-
-    const { error: insertError } = await supabase
-      .from("savings_goals")
-      .insert({
+    try {
+      const { data } = await supabase.auth.getSession();
+      const currentUserId = data.session?.user?.id || userId;
+      if (!currentUserId) throw new Error("Session locale introuvable. Connectez-vous d'abord avec Internet.");
+      const now = new Date().toISOString();
+      await addLocalSavingsGoal(currentUserId, {
+        id: makeId(),
         workspace_id: workspaceId,
         name: name.trim(),
         target_amount: Number(target),
+        saved_amount: 0,
         currency,
         target_date: targetDate || null,
+        created_at: now,
       });
-
-    if (insertError) {
-      setError(insertError.message);
-    } else {
       setName("");
       setTarget("");
       setTargetDate("");
-      setMessage("Objectif créé avec succès.");
-
-      try {
-        await loadData();
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Erreur de chargement.");
+      await loadData();
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        const result = await syncPendingTransactions(currentUserId);
+        setMessage(result.pending
+          ? "Objectif enregistré sur cet appareil. Synchronisation en attente."
+          : "Objectif créé et synchronisé avec succès.");
+        if (!result.pending) await loadData();
+      } else {
+        setMessage("Objectif enregistré sur cet appareil. Il sera synchronisé au retour d'Internet.");
       }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Impossible d'enregistrer l'objectif.");
+    } finally {
+      setBusy(false);
     }
-
-    setBusy(false);
   }
 
-  async function changeSavings(
-    goal: Goal,
-    direction: "deposit" | "withdrawal"
-  ) {
+  async function changeSavings(goal: Goal, direction: "deposit" | "withdrawal") {
     setMessage("");
     setError("");
-
     const amount = Number(amounts[goal.id]);
-
     if (!Number.isFinite(amount) || amount <= 0) {
       setError("Saisissez un montant valide.");
       return;
     }
-
     if (direction === "withdrawal" && amount > Number(goal.saved_amount)) {
       setError("Le retrait dépasse le montant économisé.");
       return;
     }
-
     setBusy(true);
-
-    const { error: insertError } = await supabase
-      .from("savings_movements")
-      .insert({
+    try {
+      const { data } = await supabase.auth.getSession();
+      const currentUserId = data.session?.user?.id || userId;
+      if (!currentUserId) throw new Error("Session locale introuvable. Connectez-vous d'abord avec Internet.");
+      await addLocalSavingsMovement(currentUserId, {
+        id: makeId(),
         goal_id: goal.id,
         movement_type: direction,
         amount,
+        created_at: new Date().toISOString(),
       });
-
-    if (insertError) {
-      setError(insertError.message);
-    } else {
       setAmounts((old) => ({ ...old, [goal.id]: "" }));
-      setMessage(
-        direction === "deposit"
-          ? "Dépôt enregistré avec succès."
-          : "Retrait enregistré avec succès."
-      );
-
-      try {
-        await loadData();
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Erreur de chargement.");
+      await loadData();
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        const result = await syncPendingTransactions(currentUserId);
+        setMessage(result.pending
+          ? "Mouvement enregistré sur cet appareil. Synchronisation en attente."
+          : direction === "deposit" ? "Dépôt enregistré avec succès." : "Retrait enregistré avec succès.");
+        if (!result.pending) await loadData();
+      } else {
+        setMessage("Mouvement enregistré sur cet appareil. Il sera synchronisé au retour d'Internet.");
       }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Impossible d'enregistrer le mouvement.");
+    } finally {
+      setBusy(false);
     }
-
-    setBusy(false);
   }
 
   return (
@@ -214,6 +285,12 @@ export default function SavingsPage() {
       active="savings"
     >
       <div className="mx-auto max-w-5xl">
+
+        {!online && (
+          <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+            Mode hors connexion : vos objectifs et mouvements sont enregistrés sur cet appareil et seront synchronisés au retour d'Internet.
+          </p>
+        )}
 
         {message && (
           <p className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">

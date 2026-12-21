@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { useRouter } from "next/navigation";
 import MoneyaLayout from "../../components/MoneyaLayout";
 import { supabase } from "../../lib/supabase/client";
+import { saveDashboardSnapshot, getLocalDashboard, addLocalTransaction, updateLocalTransaction, deleteLocalTransaction } from "../../lib/offline/store";
+import { syncPendingTransactions } from "../../lib/offline/sync";
 
 type Transaction = {
   id: string;
@@ -56,6 +58,8 @@ export default function HistoryPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
+  const [userId, setUserId] = useState("");
+  const [connectionMessage, setConnectionMessage] = useState("");
 
   const [search, setSearch] = useState("");
   const [type, setType] = useState("all");
@@ -87,72 +91,133 @@ export default function HistoryPage() {
     setError("");
 
     try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
+      const { data: sessionData, error: sessionError } =
+        await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
 
-      if (authError) throw authError;
-
-      const user = auth.user;
-
+      const user = sessionData.session?.user;
       if (!user) {
         router.replace("/login");
         return;
       }
+      setUserId(user.id);
 
-      const { data: memberships, error: membershipError } = await supabase
-        .from("workspace_members")
-        .select("workspace_id")
-        .eq("user_id", user.id);
+      const loadFromLocal = async () => {
+        const local = await getLocalDashboard(user.id);
+        if (!local.profile || local.workspaces.length === 0) {
+          throw new Error(
+            "Aucune donnée n'est encore enregistrée sur cet appareil. Connecte-toi à Internet une première fois pour charger ton compte."
+          );
+        }
 
-      if (membershipError) throw membershipError;
+        setWorkspaces(local.workspaces.map((item) => ({
+          id: item.id,
+          name: item.name,
+        })));
+        setAccounts(local.accounts.map((item) => ({
+          id: item.id,
+          workspace_id: item.workspace_id,
+          name: item.name,
+          currency: item.currency,
+        })));
+        setTransactions(local.transactions as Transaction[]);
+        setWorkspaceId((previous) =>
+          local.workspaces.some((item) => item.id === previous)
+            ? previous
+            : local.workspaces[0]?.id || ""
+        );
+        setFormAccountId((previous) =>
+          local.accounts.some((item) => item.id === previous)
+            ? previous
+            : local.accounts[0]?.id || ""
+        );
+        setConnectionMessage("Mode hors connexion : les opérations sont conservées sur cet appareil.");
+      };
 
-      const ids = [
-        ...new Set((memberships || []).map((item) => item.workspace_id)),
-      ];
-
-      if (!ids.length) {
-        throw new Error("Aucun espace financier trouvé.");
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        await loadFromLocal();
+        return;
       }
 
-      const [workspaceResult, accountResult, transactionResult] =
-        await Promise.all([
-          supabase.from("workspaces").select("id, name").in("id", ids),
-
+      try {
+        const [profileResult, membershipResult] = await Promise.all([
           supabase
-            .from("financial_accounts")
-            .select("id, workspace_id, name, currency")
-            .in("workspace_id", ids),
-
+            .from("profiles")
+            .select("nom, prenom, full_name, account_type")
+            .eq("user_id", user.id)
+            .single(),
           supabase
-            .from("financial_transactions")
-            .select(
-              "id, workspace_id, account_id, transaction_type, amount, category, description, transaction_date, payment_method"
-            )
-            .in("workspace_id", ids)
-            .order("transaction_date", { ascending: false }),
+            .from("workspace_members")
+            .select("workspace_id")
+            .eq("user_id", user.id),
         ]);
 
-      if (workspaceResult.error) throw workspaceResult.error;
-      if (accountResult.error) throw accountResult.error;
-      if (transactionResult.error) throw transactionResult.error;
+        if (profileResult.error) throw profileResult.error;
+        if (membershipResult.error) throw membershipResult.error;
 
-      const loadedWorkspaces = workspaceResult.data || [];
-      const loadedAccounts = accountResult.data || [];
+        const ids = [
+          ...new Set((membershipResult.data || []).map((item) => item.workspace_id)),
+        ];
+        if (!ids.length) throw new Error("Aucun espace financier trouvé.");
 
-      setWorkspaces(loadedWorkspaces);
-      setAccounts(loadedAccounts);
-      setTransactions(transactionResult.data || []);
+        const [workspaceResult, accountResult, transactionResult] =
+          await Promise.all([
+            supabase
+              .from("workspaces")
+              .select("id, name, kind, sector")
+              .in("id", ids),
+            supabase
+              .from("financial_accounts")
+              .select("id, workspace_id, name, currency, initial_balance")
+              .in("workspace_id", ids),
+            supabase
+              .from("financial_transactions")
+              .select("id, workspace_id, account_id, transaction_type, amount, category, description, transaction_date, payment_method")
+              .in("workspace_id", ids)
+              .order("transaction_date", { ascending: false }),
+          ]);
 
-      setWorkspaceId((previous) =>
-        loadedWorkspaces.some((item) => item.id === previous)
-          ? previous
-          : loadedWorkspaces[0]?.id || ""
-      );
+        if (workspaceResult.error) throw workspaceResult.error;
+        if (accountResult.error) throw accountResult.error;
+        if (transactionResult.error) throw transactionResult.error;
 
-      setFormAccountId((previous) =>
-        loadedAccounts.some((item) => item.id === previous)
-          ? previous
-          : loadedAccounts[0]?.id || ""
-      );
+        await saveDashboardSnapshot({
+          userId: user.id,
+          profile: { ...profileResult.data, user_id: user.id },
+          workspaces: workspaceResult.data || [],
+          accounts: accountResult.data || [],
+          transactions: transactionResult.data || [],
+        });
+        const cached = await getLocalDashboard(user.id);
+
+        const loadedWorkspaces = cached.workspaces;
+        const loadedAccounts = cached.accounts;
+        setWorkspaces(loadedWorkspaces.map((item) => ({
+          id: item.id,
+          name: item.name,
+        })));
+        setAccounts(loadedAccounts.map((item) => ({
+          id: item.id,
+          workspace_id: item.workspace_id,
+          name: item.name,
+          currency: item.currency,
+        })));
+        setTransactions(cached.transactions as Transaction[]);
+        setWorkspaceId((previous) =>
+          loadedWorkspaces.some((item) => item.id === previous)
+            ? previous
+            : loadedWorkspaces[0]?.id || ""
+        );
+        setFormAccountId((previous) =>
+          loadedAccounts.some((item) => item.id === previous)
+            ? previous
+            : loadedAccounts[0]?.id || ""
+        );
+        setConnectionMessage("");
+        void syncPendingTransactions(user.id).catch(() => undefined);
+      } catch {
+        await loadFromLocal();
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Erreur de chargement des données."
@@ -164,8 +229,39 @@ export default function HistoryPage() {
 
   useEffect(() => {
     setFormDate(today());
-    loadData();
+    void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const handleOnline = () => {
+      setConnectionMessage("Connexion rétablie : synchronisation en cours…");
+      void syncPendingTransactions(userId)
+        .then((result) => {
+          setConnectionMessage(
+            result.pending
+              ? "Connexion rétablie. Des opérations restent en attente."
+              : "Connexion rétablie : toutes les opérations sont synchronisées."
+          );
+          void loadData();
+        })
+        .catch(() => {
+          setConnectionMessage("La synchronisation sera retentée automatiquement.");
+        });
+    };
+
+    const handleOffline = () => {
+      setConnectionMessage("Mode hors connexion : les changements seront synchronisés au retour d’Internet.");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [userId, loadData]);
 
   const currentAccounts = useMemo(
     () => accounts.filter((account) => account.workspace_id === workspaceId),
@@ -321,29 +417,41 @@ export default function HistoryPage() {
     };
 
     try {
-      if (editingId) {
-        const { error: updateError } = await supabase
-          .from("financial_transactions")
-          .update(operation)
-          .eq("id", editingId)
-          .eq("workspace_id", workspaceId);
-
-        if (updateError) throw updateError;
-
-        setSuccess("Opération modifiée avec succès.");
-      } else {
-        const { error: insertError } = await supabase
-          .from("financial_transactions")
-          .insert(operation);
-
-        if (insertError) throw insertError;
-
-        setSuccess("Opération enregistrée avec succès.");
+      if (!userId) {
+        throw new Error("Session locale introuvable. Connecte-toi une première fois avec Internet.");
       }
 
+      if (editingId) {
+        await updateLocalTransaction(userId, editingId, operation);
+      } else {
+        await addLocalTransaction(userId, {
+          id: crypto.randomUUID(),
+          ...operation,
+        });
+      }
+
+      const local = await getLocalDashboard(userId);
+      setTransactions(local.transactions as Transaction[]);
+
+      let pending = true;
+      try {
+        const result = await syncPendingTransactions(userId);
+        pending = result.pending;
+        const refreshed = await getLocalDashboard(userId);
+        setTransactions(refreshed.transactions as Transaction[]);
+      } catch {
+        // La modification est déjà enregistrée localement.
+      }
+
+      setSuccess(
+        pending
+          ? "Opération enregistrée sur cet appareil. Synchronisation en attente."
+          : editingId
+            ? "Opération modifiée et synchronisée."
+            : "Opération enregistrée et synchronisée."
+      );
       setShowForm(false);
       resetForm();
-      await loadData();
     } catch (err) {
       setFormError(
         err instanceof Error
@@ -370,17 +478,28 @@ export default function HistoryPage() {
     setSuccess("");
 
     try {
-      const { error: deleteError } = await supabase
-        .from("financial_transactions")
-        .delete()
-        .eq("id", item.id)
-        .eq("workspace_id", workspaceId);
+      if (!userId) {
+        throw new Error("Session locale introuvable. Connecte-toi une première fois avec Internet.");
+      }
 
-      if (deleteError) throw deleteError;
+      await deleteLocalTransaction(userId, item.id);
+      const local = await getLocalDashboard(userId);
+      setTransactions(local.transactions as Transaction[]);
 
-      setSuccess("Opération supprimée.");
-      setTransactions((previous) =>
-        previous.filter((transaction) => transaction.id !== item.id)
+      let pending = true;
+      try {
+        const result = await syncPendingTransactions(userId);
+        pending = result.pending;
+        const refreshed = await getLocalDashboard(userId);
+        setTransactions(refreshed.transactions as Transaction[]);
+      } catch {
+        // La suppression est déjà appliquée localement.
+      }
+
+      setSuccess(
+        pending
+          ? "Opération supprimée de cet appareil. Suppression en attente de synchronisation."
+          : "Opération supprimée et synchronisée."
       );
     } catch (err) {
       setError(

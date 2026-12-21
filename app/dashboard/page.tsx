@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase/client";
 import MoneyaLayout from "../../components/MoneyaLayout";
+import { saveDashboardSnapshot, getLocalDashboard, addLocalTransaction, createLocalWorkspace } from "../../lib/offline/store";
+import { syncPendingTransactions } from "../../lib/offline/sync";
 
 type Workspace = {
   id: string;
@@ -430,6 +432,8 @@ export default function DashboardPage() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [activeWorkspace, setActiveWorkspace] = useState("");
+  const [userId, setUserId] = useState("");
+  const [connectionMessage, setConnectionMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [monthStart, setMonthStart] = useState<Date | null>(null);
@@ -460,90 +464,143 @@ export default function DashboardPage() {
     let cancelled = false;
 
     async function loadDashboard() {
+      setLoading(true);
+      setError("");
+
       try {
-        const { data: authData, error: authError } =
-          await supabase.auth.getUser();
+        const { data: sessionData, error: sessionError } =
+          await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
 
-        if (authError) throw authError;
-
-        if (!authData.user) {
+        const user = sessionData.session?.user;
+        if (!user) {
           router.replace("/login");
           return;
         }
 
-        const user = authData.user;
+        if (cancelled) return;
+        setUserId(user.id);
 
-        const { data: profile, error: profileError } = await supabase
-          .from("profiles")
-          .select("nom, prenom, full_name, account_type")
-          .eq("user_id", user.id)
-          .single();
+        const loadFromLocal = async () => {
+          const local = await getLocalDashboard(user.id);
+          if (!local.profile || local.workspaces.length === 0) {
+            throw new Error(
+              "Aucune donnée n'est encore enregistrée sur cet appareil. Connecte-toi à Internet une première fois pour charger ton compte."
+            );
+          }
 
-        if (profileError) throw profileError;
+          const profile = local.profile;
+          const displayName =
+            [profile.prenom, profile.nom].filter(Boolean).join(" ").trim() ||
+            profile.full_name ||
+            user.email?.split("@")[0] ||
+            "Utilisateur";
 
-        if (!profile.account_type) {
-          router.replace("/account-type");
+          if (!profile.account_type) {
+            router.replace("/account-type");
+            return;
+          }
+
+          if (cancelled) return;
+          setName(displayName);
+          setWorkspaces(local.workspaces as Workspace[]);
+          setAccounts(local.accounts as Account[]);
+          setTransactions(local.transactions as Transaction[]);
+          setActiveWorkspace((previous) =>
+            local.workspaces.some((item) => item.id === previous)
+              ? previous
+              : local.workspaces[0]?.id || ""
+          );
+          setConnectionMessage("Mode hors connexion : tes données sont enregistrées sur cet appareil.");
+        };
+
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          await loadFromLocal();
           return;
         }
 
-        const displayName =
-          [profile.prenom, profile.nom].filter(Boolean).join(" ").trim() ||
-          profile.full_name ||
-          user.email?.split("@")[0] ||
-          "Utilisateur";
+        try {
+          const { data: profile, error: profileError } = await supabase
+            .from("profiles")
+            .select("nom, prenom, full_name, account_type")
+            .eq("user_id", user.id)
+            .single();
+          if (profileError) throw profileError;
 
-        const { data: memberships, error: membershipError } =
-          await supabase
-            .from("workspace_members")
-            .select("workspace_id")
-            .eq("user_id", user.id);
+          if (!profile.account_type) {
+            router.replace("/account-type");
+            return;
+          }
 
-        if (membershipError) throw membershipError;
+          const displayName =
+            [profile.prenom, profile.nom].filter(Boolean).join(" ").trim() ||
+            profile.full_name ||
+            user.email?.split("@")[0] ||
+            "Utilisateur";
 
-        const workspaceIds = [
-          ...new Set((memberships || []).map((item) => item.workspace_id)),
-        ];
+          const { data: memberships, error: membershipError } =
+            await supabase
+              .from("workspace_members")
+              .select("workspace_id")
+              .eq("user_id", user.id);
+          if (membershipError) throw membershipError;
 
-        if (workspaceIds.length === 0) {
-          throw new Error(
-            "Aucun espace financier n'est associé à votre compte."
+          const workspaceIds = [
+            ...new Set((memberships || []).map((item) => item.workspace_id)),
+          ];
+          if (workspaceIds.length === 0) {
+            throw new Error("Aucun espace financier n'est associé à votre compte.");
+          }
+
+          const { data: workspaceData, error: workspaceError } =
+            await supabase
+              .from("workspaces")
+              .select("id, name, kind, sector")
+              .in("id", workspaceIds);
+          if (workspaceError) throw workspaceError;
+
+          const { data: accountData, error: accountError } =
+            await supabase
+              .from("financial_accounts")
+              .select("id, workspace_id, name, account_kind, currency, initial_balance, description")
+              .in("workspace_id", workspaceIds);
+          if (accountError) throw accountError;
+
+          const { data: transactionData, error: transactionError } =
+            await supabase
+              .from("financial_transactions")
+              .select(
+                "id, workspace_id, account_id, transaction_type, amount, category, description, transaction_date, payment_method"
+              )
+              .in("workspace_id", workspaceIds)
+              .order("transaction_date", { ascending: false });
+          if (transactionError) throw transactionError;
+
+          if (cancelled) return;
+
+          await saveDashboardSnapshot({
+            userId: user.id,
+            profile: { ...profile, user_id: user.id },
+            workspaces: workspaceData || [],
+            accounts: accountData || [],
+            transactions: transactionData || [],
+          });
+          const cached = await getLocalDashboard(user.id);
+
+          setName(displayName);
+          setWorkspaces(cached.workspaces as Workspace[]);
+          setAccounts(cached.accounts as Account[]);
+          setTransactions(cached.transactions as Transaction[]);
+          setActiveWorkspace((previous) =>
+            cached.workspaces.some((item) => item.id === previous)
+              ? previous
+              : cached.workspaces[0]?.id || ""
           );
+          setConnectionMessage("");
+          void syncPendingTransactions(user.id).catch(() => undefined);
+        } catch {
+          await loadFromLocal();
         }
-
-        const { data: workspaceData, error: workspaceError } =
-          await supabase
-            .from("workspaces")
-            .select("id, name, kind, sector")
-            .in("id", workspaceIds);
-
-        if (workspaceError) throw workspaceError;
-
-        const { data: accountData, error: accountError } =
-          await supabase
-            .from("financial_accounts")
-            .select("id, workspace_id, name, currency, initial_balance")
-            .in("workspace_id", workspaceIds);
-
-        if (accountError) throw accountError;
-
-        const { data: transactionData, error: transactionError } =
-          await supabase
-            .from("financial_transactions")
-            .select(
-              "id, workspace_id, account_id, transaction_type, amount, category, description, transaction_date, payment_method"
-            )
-            .in("workspace_id", workspaceIds)
-            .order("transaction_date", { ascending: false });
-
-        if (transactionError) throw transactionError;
-
-        if (cancelled) return;
-
-        setName(displayName);
-        setWorkspaces((workspaceData || []) as Workspace[]);
-        setAccounts(accountData || []);
-        setTransactions(transactionData || []);
-        setActiveWorkspace(workspaceData?.[0]?.id || "");
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -557,12 +614,42 @@ export default function DashboardPage() {
       }
     }
 
-    loadDashboard();
+    void loadDashboard();
 
     return () => {
       cancelled = true;
     };
   }, [router]);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const handleOnline = () => {
+      setConnectionMessage("Connexion rétablie : synchronisation des données…");
+      void syncPendingTransactions(userId)
+        .then((result) => {
+          setConnectionMessage(
+            result.pending
+              ? "Connexion rétablie. Certaines opérations restent en attente de synchronisation."
+              : "Connexion rétablie : toutes les opérations sont synchronisées."
+          );
+        })
+        .catch(() => {
+          setConnectionMessage("Connexion rétablie, mais la synchronisation reste en attente.");
+        });
+    };
+
+    const handleOffline = () => {
+      setConnectionMessage("Mode hors connexion : tes nouvelles opérations seront synchronisées au retour d’Internet.");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [userId]);
 
   useEffect(() => {
     const now = new Date();
@@ -640,76 +727,42 @@ export default function DashboardPage() {
   // Créer un nouvel espace d'entreprise
   async function createCompanyWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     const cleanName = newWorkspaceName.trim();
-
     if (!cleanName) {
       setWorkspaceError("Indique le nom de ton nouvel espace.");
       return;
     }
-
     if (cleanName.length > 100) {
       setWorkspaceError("Le nom ne peut pas dépasser 100 caractères.");
       return;
     }
-
     if (creatingWorkspace) return;
+    if (!userId) {
+      setWorkspaceError("Compte non initialisé sur cet appareil. Connecte-toi une première fois avec Internet.");
+      return;
+    }
 
     setCreatingWorkspace(true);
     setWorkspaceError("");
     setWorkspaceMessage("");
-
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
+      const workspaceId = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+        const random = Math.floor(Math.random() * 16);
+        return (char === "x" ? random : (random & 0x3) | 0x8).toString(16);
+      });
+      const created = await createLocalWorkspace(userId, {
+        id: workspaceId, name: cleanName, kind: "company", sector: null,
+      });
 
-      if (authError || !authData.user) {
-        throw new Error("Ta session a expiré. Reconnecte-toi.");
-      }
-
-      const { data: workspaceId, error: createError } =
-        await supabase.rpc("create_moneya_workspace", {
-          p_name: cleanName,
-          p_kind: "company",
-        });
-
-      if (createError) throw createError;
-
-      if (!workspaceId) {
-        throw new Error("La création de l'espace n'a pas abouti.");
-      }
-
-      const { data: workspaceData, error: workspaceLoadError } =
-        await supabase
-          .from("workspaces")
-          .select("id, name, kind, sector")
-          .eq("id", workspaceId)
-          .single();
-
-      if (workspaceLoadError) throw workspaceLoadError;
-
-      const { data: accountData, error: accountLoadError } =
-        await supabase
-          .from("financial_accounts")
-          .select("id, workspace_id, name, currency, initial_balance")
-          .eq("workspace_id", workspaceId);
-
-      if (accountLoadError) throw accountLoadError;
-
-      setWorkspaces((previous) => [
-        ...previous.filter((item) => item.id !== workspaceData.id),
-        workspaceData as Workspace,
-      ]);
-
-      setAccounts((previous) => [
-        ...previous.filter((item) => item.workspace_id !== workspaceId),
-        ...(accountData || []),
-      ]);
-
-      setTransactions((previous) =>
-        previous.filter((item) => item.workspace_id !== workspaceId)
-      );
-
+      setWorkspaces((previous) => [...previous.filter((item) => item.id !== workspaceId), {
+        ...created.workspace,
+      }]);
+      setAccounts((previous) => [...previous.filter((item) => item.workspace_id !== workspaceId),
+        ...created.accounts.map(({ id, workspace_id, name, currency, initial_balance }) => ({
+          id, workspace_id, name, currency, initial_balance,
+        }))]);
       setActiveWorkspace(workspaceId);
       setSelectedAccountId("");
       setCategory("");
@@ -718,15 +771,21 @@ export default function DashboardPage() {
       setNewWorkspaceName("");
       setShowCreateWorkspace(false);
 
-      setWorkspaceMessage(
-        `L'espace « ${cleanName} » a été créé avec succès.`
-      );
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        try {
+          await syncPendingTransactions(userId);
+          const refreshed = await getLocalDashboard(userId);
+          setWorkspaces(refreshed.workspaces as Workspace[]);
+          setAccounts(refreshed.accounts as Account[]);
+          setWorkspaceMessage(`L'espace « ${cleanName} » a été créé et synchronisé.`);
+        } catch {
+          setWorkspaceMessage(`L'espace « ${cleanName} » est enregistré sur cet appareil. Synchronisation en attente.`);
+        }
+      } else {
+        setWorkspaceMessage(`L'espace « ${cleanName} » est enregistré sur cet appareil. Synchronisation au retour d'Internet.`);
+      }
     } catch (err) {
-      setWorkspaceError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de créer cet espace."
-      );
+      setWorkspaceError(err instanceof Error ? err.message : "Impossible de créer cet espace.");
     } finally {
       setCreatingWorkspace(false);
     }
@@ -920,35 +979,24 @@ export default function DashboardPage() {
     setSavingTransaction(true);
 
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
-
-      if (authError || !authData.user) {
-        throw new Error("Ta session a expiré. Reconnecte-toi.");
+      if (!userId) {
+        throw new Error("Session locale introuvable. Connecte-toi une première fois avec Internet.");
       }
 
-      const { data, error: insertError } = await supabase
-        .from("financial_transactions")
-        .insert({
-          workspace_id: activeWorkspace,
-          account_id: account.id,
-          transaction_type: transactionType,
-          amount: numericAmount,
-          category: category.trim(),
-          description: description.trim() || null,
-          transaction_date: transactionDate,
-          payment_method: paymentMethod,
-          created_by: authData.user.id,
-        })
-        .select(
-          "id, workspace_id, account_id, transaction_type, amount, category, description, transaction_date, payment_method"
-        )
-        .single();
-
-      if (insertError) throw insertError;
+      const localTransaction = await addLocalTransaction(userId, {
+        id: crypto.randomUUID(),
+        workspace_id: activeWorkspace,
+        account_id: account.id,
+        transaction_type: transactionType,
+        amount: numericAmount,
+        category: category.trim(),
+        description: description.trim() || null,
+        transaction_date: transactionDate,
+        payment_method: paymentMethod,
+      });
 
       setTransactions((previous) =>
-        [data as Transaction, ...previous.filter((item) => item.id !== data.id)]
+        [localTransaction as Transaction, ...previous.filter((item) => item.id !== localTransaction.id)]
           .sort(
             (a, b) =>
               new Date(b.transaction_date).getTime() -
@@ -956,10 +1004,24 @@ export default function DashboardPage() {
           )
       );
 
+      let synced = false;
+      try {
+        const result = await syncPendingTransactions(userId);
+        synced = !result.pending;
+        const refreshed = await getLocalDashboard(userId);
+        setTransactions(refreshed.transactions as Transaction[]);
+      } catch {
+        // L'opération est déjà sauvegardée localement ; elle sera retentée plus tard.
+      }
+
       setAmount("");
       setCategory("");
       setDescription("");
-      setFormSuccess("Opération enregistrée avec succès.");
+      setFormSuccess(
+        synced
+          ? "Opération enregistrée et synchronisée."
+          : "Opération enregistrée sur cet appareil. Synchronisation en attente."
+      );
     } catch (error) {
       setFormError(
         error instanceof Error
@@ -1009,6 +1071,11 @@ export default function DashboardPage() {
       active="dashboard"
     >
       <div className="mx-auto max-w-7xl">
+        {connectionMessage && (
+          <div className="mb-5 rounded-xl border border-[#DCE8E1] bg-[#F1F7F3] px-4 py-3 text-sm text-[#0B3D2E]">
+            {connectionMessage}
+          </div>
+        )}
         <div className="mb-8">
           <p className="text-xl text-gray-500 sm:text-2xl">Bonjour,</p>
           <h2 className="mt-1 break-words text-4xl font-bold leading-tight text-[#173D30] sm:text-5xl">
