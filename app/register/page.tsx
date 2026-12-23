@@ -63,17 +63,31 @@ export default function RegisterPage() {
         },
       });
 
-      if (signupError) throw signupError;
+      if (signupError) {
+        throw signupError;
+      }
+
+      if (!data.user) {
+        throw new Error(
+          "Supabase n'a pas confirmé la création de votre compte. Veuillez réessayer."
+        );
+      }
 
       if (data.session) {
         router.replace("/account-type");
+        router.refresh();
         return;
+      }
+
+      if (data.user.identities && data.user.identities.length === 0) {
+        throw new Error(
+          "Cette adresse e-mail possède déjà un compte. Essayez de vous connecter."
+        );
       }
 
       setSuccess(
         "Votre inscription est enregistrée ! Consultez votre boîte e-mail et cliquez sur le lien de confirmation pour activer votre compte."
       );
-
       formElement.reset();
     } catch (err) {
       setError(
@@ -98,7 +112,6 @@ export default function RegisterPage() {
             priority
             className="h-auto w-48 mix-blend-screen"
           />
-
           <p className="mt-3 text-sm tracking-wide text-white/90">
             Votre argent, votre sécurité
           </p>
@@ -107,11 +120,9 @@ export default function RegisterPage() {
         <section className="rounded-3xl border border-white/40 bg-white p-6 shadow-2xl shadow-black/10 sm:p-10">
           <div className="mb-8">
             <div className="mb-3 h-1 w-10 rounded-full bg-[#F5A000]" />
-
             <h1 className="text-3xl font-semibold tracking-tight text-[#173D30]">
               Créer votre compte
             </h1>
-
             <p className="mt-2 text-sm leading-6 text-gray-500">
               Quelques informations pour commencer à gérer votre argent en toute confiance.
             </p>
@@ -129,13 +140,9 @@ export default function RegisterPage() {
                 <Field label="Prénom" name="prenom" />
 
                 <div>
-                  <label
-                    htmlFor="sexe"
-                    className="mb-2 block text-sm font-medium text-[#24372F]"
-                  >
+                  <label htmlFor="sexe" className="mb-2 block text-sm font-medium text-[#24372F]">
                     Sexe
                   </label>
-
                   <select
                     id="sexe"
                     name="sexe"
@@ -153,13 +160,9 @@ export default function RegisterPage() {
                 <Field label="Métier" name="metier" />
 
                 <div>
-                  <label
-                    htmlFor="dateNaissance"
-                    className="mb-2 block text-sm font-medium text-[#24372F]"
-                  >
+                  <label htmlFor="dateNaissance" className="mb-2 block text-sm font-medium text-[#24372F]">
                     Date de naissance
                   </label>
-
                   <input
                     id="dateNaissance"
                     name="dateNaissance"
@@ -182,13 +185,9 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="password"
-                    className="mb-2 block text-sm font-medium text-[#24372F]"
-                  >
+                  <label htmlFor="password" className="mb-2 block text-sm font-medium text-[#24372F]">
                     Mot de passe
                   </label>
-
                   <div className="flex items-center rounded-xl border border-gray-200 bg-[#FAFBFA] transition focus-within:border-[#0B7653] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0B7653]/10">
                     <input
                       id="password"
@@ -200,7 +199,6 @@ export default function RegisterPage() {
                       placeholder="8 caractères minimum"
                       className="w-full min-w-0 rounded-xl bg-transparent px-4 py-3.5 text-sm text-gray-900 outline-none placeholder:text-gray-400"
                     />
-
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
@@ -212,13 +210,9 @@ export default function RegisterPage() {
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="confirmation"
-                    className="mb-2 block text-sm font-medium text-[#24372F]"
-                  >
+                  <label htmlFor="confirmation" className="mb-2 block text-sm font-medium text-[#24372F]">
                     Confirmer le mot de passe
                   </label>
-
                   <div className="flex items-center rounded-xl border border-gray-200 bg-[#FAFBFA] transition focus-within:border-[#0B7653] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#0B7653]/10">
                     <input
                       id="confirmation"
@@ -230,7 +224,6 @@ export default function RegisterPage() {
                       placeholder="Répétez le mot de passe"
                       className="w-full min-w-0 rounded-xl bg-transparent px-4 py-3.5 text-sm text-gray-900 outline-none placeholder:text-gray-400"
                     />
-
                     <button
                       type="button"
                       onClick={() => setShowConfirmation(!showConfirmation)}
@@ -268,7 +261,6 @@ export default function RegisterPage() {
             <p className="text-sm text-gray-500">
               Vous avez déjà un compte ?
             </p>
-
             <Link
               href="/login"
               className="mt-2 inline-block text-sm font-semibold text-[#A66B00] transition hover:text-[#0B3D2E] hover:underline"
@@ -297,13 +289,9 @@ function Field({
 }) {
   return (
     <div>
-      <label
-        htmlFor={name}
-        className="mb-2 block text-sm font-medium text-[#24372F]"
-      >
+      <label htmlFor={name} className="mb-2 block text-sm font-medium text-[#24372F]">
         {label}
       </label>
-
       <input
         id={name}
         name={name}

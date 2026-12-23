@@ -134,9 +134,7 @@ export default function SettingsPage() {
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [workspaceName, setWorkspaceName] = useState("");
-  const [workspaceKind, setWorkspaceKind] = useState<"personal" | "company">(
-    "company"
-  );
+
   const [accountWorkspace, setAccountWorkspace] = useState("");
   const [accountName, setAccountName] = useState("");
   const [accountKind, setAccountKind] =
@@ -506,13 +504,16 @@ export default function SettingsPage() {
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (
+      profile.account_type !== "entreprise" &&
+      profile.account_type !== "personnel_entreprise"
+    ) {
+      setError("Votre type de compte ne permet pas de créer un espace d'entreprise.");
+      return;
+    }
     const cleanName = workspaceName.trim();
     if (!cleanName || cleanName.length > 100) {
       setError("Le nom de l'espace doit contenir entre 1 et 100 caractères.");
-      return;
-    }
-    if (workspaceKind === "personal" && workspaces.some((item) => item.kind === "personal")) {
-      setError("Un espace personnel existe déjà pour ce compte.");
       return;
     }
     setSaving(true);
@@ -528,7 +529,7 @@ export default function SettingsPage() {
       }
       if (!ownerId) throw new Error("Connectez-vous à Internet une première fois pour initialiser ce compte.");
       const created = await createLocalWorkspace(ownerId, {
-        id: localId(), name: cleanName, kind: workspaceKind, sector: null,
+        id: localId(), name: cleanName, kind: "company", sector: null,
       });
       setWorkspaces((previous) => [...previous, { ...created.workspace, role: "owner" }]);
       setAccounts((previous) => [...previous, ...created.accounts.map((item) => ({
@@ -906,18 +907,17 @@ export default function SettingsPage() {
                   </div>
                 )) : <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-500">Aucun espace associé à ce compte.</p>}
               </div>
-              <form onSubmit={createWorkspace} className="grid gap-4 border-t border-gray-100 pt-5 sm:grid-cols-3">
-                <label className="text-sm font-medium sm:col-span-2">Nom du nouvel espace
-                  <input required maxLength={100} className={fieldClass} value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} placeholder="Ex. École, Boutique, Transport..." />
-                </label>
-                <label className="text-sm font-medium">Type
-                  <select className={fieldClass} value={workspaceKind} onChange={(e) => setWorkspaceKind(e.target.value as "personal" | "company")}>
-                    <option value="company">Entreprise / activité</option>
-                    <option value="personal">Personnel</option>
-                  </select>
-                </label>
-                <div className="sm:col-span-3"><button type="submit" disabled={saving} className={buttonClass}>{saving ? "Création..." : "Créer l'espace"}</button></div>
-              </form>
+              {(profile.account_type === "entreprise" ||
+                profile.account_type === "personnel_entreprise") && (
+                <form onSubmit={createWorkspace} className="grid gap-4 border-t border-gray-100 pt-5 sm:grid-cols-3">
+                  <label className="text-sm font-medium sm:col-span-2">Nom du nouvel espace d'entreprise
+                    <input required maxLength={100} className={fieldClass} value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} placeholder="Ex. École, Boutique, Transport..." />
+                  </label>
+                  <div className="flex items-end">
+                    <button type="submit" disabled={saving} className={buttonClass}>{saving ? "Création..." : "Créer l'espace"}</button>
+                  </div>
+                </form>
+              )}
               <p className="mt-3 text-xs text-gray-400">La gestion des invitations et des accès des membres sera activée avec le module d'invitation sécurisé.</p>
             </section>
             )}
