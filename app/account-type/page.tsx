@@ -44,7 +44,7 @@ export default function AccountTypePage() {
   async function handleContinue() {
     if (!selected) return;
 
-    const needsCompany = selected !== "personnel";
+    const needsCompany = selected === "entreprise";
 
     if (needsCompany && !companyName.trim()) {
       setError("Veuillez saisir le nom de votre entreprise.");
@@ -221,8 +221,7 @@ export default function AccountTypePage() {
             })}
           </div>
 
-          {(selected === "entreprise" ||
-            selected === "personnel_entreprise") && (
+          {selected === "entreprise" && (
             <div className="mt-6">
               <label
                 htmlFor="companyName"

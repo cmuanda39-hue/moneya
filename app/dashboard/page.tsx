@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase/client";
 import MoneyaLayout from "../../components/MoneyaLayout";
+import SmartGreeting from "../../components/SmartGreeting";
 import { saveDashboardSnapshot, getLocalDashboard, addLocalTransaction, createLocalWorkspace } from "../../lib/offline/store";
 import { syncPendingTransactions } from "../../lib/offline/sync";
 
@@ -428,6 +429,7 @@ export default function DashboardPage() {
   const router = useRouter();
 
   const [name, setName] = useState("Utilisateur");
+  const [accountType, setAccountType] = useState("");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -459,6 +461,7 @@ export default function DashboardPage() {
   const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const [workspaceError, setWorkspaceError] = useState("");
   const [workspaceMessage, setWorkspaceMessage] = useState("");
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<"7" | "30" | "90">("30");
 
   useEffect(() => {
     let cancelled = false;
@@ -490,6 +493,7 @@ export default function DashboardPage() {
           }
 
           const profile = local.profile;
+          setAccountType(profile.account_type || "");
           const displayName =
             [profile.prenom, profile.nom].filter(Boolean).join(" ").trim() ||
             profile.full_name ||
@@ -531,6 +535,8 @@ export default function DashboardPage() {
             router.replace("/account-type");
             return;
           }
+
+          setAccountType(profile.account_type);
 
           const displayName =
             [profile.prenom, profile.nom].filter(Boolean).join(" ").trim() ||
@@ -1076,18 +1082,9 @@ export default function DashboardPage() {
             {connectionMessage}
           </div>
         )}
-        <div className="mb-8">
-          <p className="text-xl text-gray-500 sm:text-2xl">Bonjour,</p>
-          <h2 className="mt-1 break-words text-4xl font-bold leading-tight text-[#173D30] sm:text-5xl">
-            {name} <span className="text-[#F5A000">!</span>
-          </h2>
-          <p className="mt-3 text-sm text-gray-500">
-            Voici un aperçu de votre situation financière.
-          </p>
-        </div>
-
+        <SmartGreeting name={name} />
         {/* Gestion et création des espaces */}
-        {workspaces.some((workspace) => workspace.kind === "company") && (
+        {accountType !== "personnel" && (
           <div className="mb-6 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1325,9 +1322,46 @@ export default function DashboardPage() {
               </div>
             )}
 
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+              <div>
+                <p className="text-sm font-semibold text-[#173D30]">Analyse de l'activité</p>
+                <p className="mt-1 text-xs text-gray-500">Évolution calculée à partir de vos opérations enregistrées.</p>
+              </div>
+              <div className="flex rounded-xl bg-[#F5F7F5] p-1" aria-label="Période d'analyse">
+                {[{ value: "7", label: "7 jours" }, { value: "30", label: "30 jours" }, { value: "90", label: "90 jours" }].map((period) => (
+                  <button
+                    key={period.value}
+                    type="button"
+                    onClick={() => setAnalyticsPeriod(period.value as "7" | "30" | "90")}
+                    aria-pressed={analyticsPeriod === period.value}
+                    className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${analyticsPeriod === period.value ? "bg-[#0B3D2E] text-white shadow-sm" : "text-gray-600 hover:text-[#0B3D2E]"}`}
+                  >
+                    {period.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {companyStats.map((c) => {
               const salesTrend = trend(c.sales, c.prevSales);
               const chargesTrend = trend(c.charges, c.prevCharges);
+              const currencyAccountIds = new Set(currentAccounts.filter((account) => account.currency === c.currency).map((account) => account.id));
+              const today = new Date();
+              const periodLength = Number(analyticsPeriod);
+              const chartDays = Array.from({ length: periodLength }, (_, index) => {
+                const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (periodLength - 1 - index));
+                const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+                const dayOps = currentTransactions.filter((transaction) => currencyAccountIds.has(transaction.account_id) && String(transaction.transaction_date).slice(0, 10) === key);
+                return {
+                  key,
+                  label: periodLength === 7 ? date.toLocaleDateString("fr-FR", { weekday: "short" }) : date.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }),
+                  sales: dayOps.filter((transaction) => transaction.transaction_type === "income").reduce((total, transaction) => total + Number(transaction.amount), 0),
+                  charges: dayOps.filter((transaction) => transaction.transaction_type === "expense").reduce((total, transaction) => total + Number(transaction.amount), 0),
+                };
+              });
+              const chartMax = Math.max(1, ...chartDays.flatMap((day) => [day.sales, day.charges]));
+              const periodSales = chartDays.reduce((total, day) => total + day.sales, 0);
+              const periodCharges = chartDays.reduce((total, day) => total + day.charges, 0);
 
               return (
                 <article
@@ -1419,6 +1453,35 @@ export default function DashboardPage() {
                           : `Marge : ${c.margin} %`}
                       </p>
                     </div>
+                  </div>
+
+                  <div className="border-t border-gray-100 p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-[#173D30]">Ventes et charges · {c.currency}</p>
+                        <p className="mt-1 text-xs text-gray-500">Sur les {analyticsPeriod} derniers jours</p>
+                      </div>
+                      <div className="flex flex-wrap gap-3 text-xs">
+                        <span className="inline-flex items-center gap-1.5 text-gray-600"><span className="h-2.5 w-2.5 rounded-sm bg-[#16835B]" /> Ventes : {money(periodSales, c.currency)}</span>
+                        <span className="inline-flex items-center gap-1.5 text-gray-600"><span className="h-2.5 w-2.5 rounded-sm bg-[#F5A000]" /> Charges : {money(periodCharges, c.currency)}</span>
+                      </div>
+                    </div>
+                    <div className="mt-5 overflow-x-auto pb-2">
+                      <div className="flex min-w-[560px] items-end gap-1.5" style={{ height: "172px" }}>
+                        {chartDays.map((day) => (
+                          <div key={day.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+                            <div className="flex h-[138px] w-full items-end justify-center gap-1">
+                              <div title={`Ventes ${day.label} : ${money(day.sales, c.currency)}`} className="w-1/2 max-w-4 rounded-t-sm bg-[#16835B] transition-all" style={{ height: `${day.sales > 0 ? Math.max(3, (day.sales / chartMax) * 100) : 0}%` }} />
+                              <div title={`Charges ${day.label} : ${money(day.charges, c.currency)}`} className="w-1/2 max-w-4 rounded-t-sm bg-[#F5A000] transition-all" style={{ height: `${day.charges > 0 ? Math.max(3, (day.charges / chartMax) * 100) : 0}%` }} />
+                            </div>
+                            <span className="whitespace-nowrap text-[10px] text-gray-400">{day.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    {periodSales === 0 && periodCharges === 0 && (
+                      <p className="mt-2 text-center text-xs text-gray-500">Aucune opération sur cette période. Le graphique se remplira automatiquement après vos enregistrements.</p>
+                    )}
                   </div>
 
                   <div className="border-t border-gray-100 p-6">
